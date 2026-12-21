@@ -26,7 +26,7 @@ describe('resolveModelCatalogBadge', () => {
   it('states what one standard request costs against the monthly pool', () => {
     // Go's pool is $100; Pro's $250 and Max's $1,250 make the same request cheaper.
     expect(resolveModelCatalogBadge({ model: priced, plan: 'go', nowMs: offPeak }))
-      .toEqual({ text: formatQuotaMultiplier(flashMultiplier(100)), tone: 'neutral' })
+      .toEqual({ text: formatQuotaMultiplier(flashMultiplier(120)), tone: 'neutral' })
     expect(resolveModelCatalogBadge({ model: priced, plan: 'pro', nowMs: offPeak }))
       .toEqual({ text: formatQuotaMultiplier(flashMultiplier(250)), tone: 'neutral' })
     expect(resolveModelCatalogBadge({ model: priced, plan: 'max', nowMs: offPeak }))
@@ -53,10 +53,10 @@ describe('resolveModelCatalogBadge', () => {
   it('shows the peak-rate multiplier in warning tone inside a published peak window', () => {
     // The standard price is the off-peak one; peak hours cost 2.2× as much.
     expect(resolveModelCatalogBadge({ model: priced, plan: 'go', nowMs: peak }))
-      .toEqual({ text: formatQuotaMultiplier(flashMultiplier(100) * 2.2), tone: 'warning' })
+      .toEqual({ text: formatQuotaMultiplier(flashMultiplier(120) * 2.2), tone: 'warning' })
     // Sunday 02:00 UTC is inside the clock hours but on a weekend: off-peak.
     expect(resolveModelCatalogBadge({ model: priced, plan: 'go', nowMs: Date.UTC(2026, 11, 20, 2, 0) }))
-      .toEqual({ text: formatQuotaMultiplier(flashMultiplier(100)), tone: 'neutral' })
+      .toEqual({ text: formatQuotaMultiplier(flashMultiplier(120)), tone: 'neutral' })
   })
 
   it('carries no badge for a model that publishes no usable tariff', () => {

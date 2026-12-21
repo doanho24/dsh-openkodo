@@ -121,14 +121,17 @@ button.accChip:disabled { opacity: .5; cursor: default; }
 .accChip .icon { width: 11px; height: 11px; }
 
 /* Three quota windows: an information line (label · reset · percent) above a full-width bar. */
-.windows { flex: none; display: flex; flex-direction: column; margin-top: 4px; }
-.win { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; }
+.windows { flex: none; display: flex; flex-direction: column; margin-top: 2px; }
+.win { display: flex; flex-direction: column; gap: 5px; padding: 8px 0; }
+.win + .win { border-top: 1px solid var(--kodo-border); }
 .meta { display: flex; align-items: baseline; gap: 8px; min-width: 0; line-height: 17px; }
 .winLabel { flex: none; font-size: 12px; color: var(--kodo-muted); }
 .winReset { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
   font-size: 11px; line-height: 15px; color: var(--kodo-muted); }
 .winPercent { flex: none; min-width: 36px; text-align: right; font-family: var(--kodo-number-font); font-size: 13px;
   font-weight: 600; font-variant-numeric: tabular-nums; }
+.winPercent[data-level='high'] { color: var(--kodo-warning); }
+.winPercent[data-level='limited'] { color: var(--kodo-danger); }
 .win progress { display: block; width: 100%; min-width: 0; height: 6px; appearance: none; border: 0;
   border-radius: 99px; background: var(--kodo-track); }
 .win progress::-webkit-progress-bar { background: transparent; border-radius: 99px; }
@@ -140,8 +143,12 @@ button.accChip:disabled { opacity: .5; cursor: default; }
 .limitedText { font-size: 10px; line-height: 14px; color: var(--kodo-danger); }
 .winAmount { font-family: var(--kodo-number-font); font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; color: var(--kodo-muted); }
 .winNote { font-family: var(--kodo-number-font); font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; color: var(--kodo-muted-soft); }
+.winFigures { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.winFigures .winNote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .diagnostic { margin: 4px 0 0; font-size: 11px; line-height: 1.5; color: var(--kodo-muted); overflow-wrap: anywhere; }
-.sectionTitle { flex: none; margin-top: 6px; font-size: 11px; line-height: 16px; color: var(--kodo-muted); }
+.sectionTitle { flex: none; display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; line-height: 16px; color: var(--kodo-muted); }
+.planBadge { padding: 0 6px; border-radius: 999px; background: var(--kodo-surface-2); color: var(--kodo-text); font-weight: 500; }
+.planPrice { font-family: var(--kodo-number-font); font-variant-numeric: tabular-nums; color: var(--kodo-muted); }
 
 .modelSection { flex: none; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--kodo-border); }
 .modelEstimateRow { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 16px; }

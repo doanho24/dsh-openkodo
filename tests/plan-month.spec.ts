@@ -164,8 +164,8 @@ describe('building the plan', () => {
   it('states the window shares the tier allows', () => {
     // Go: $25 per 5 hours and $50 per week out of a $100 pool.
     const plan = buildMonthPlan({ models, plan: 'go' })
-    expect(plan.fiveHourPct).toBe(25)
-    expect(plan.weeklyPct).toBe(50)
+    expect(plan.fiveHourPct).toBe(15)
+    expect(plan.weeklyPct).toBe(30)
   })
 
   it('prefers the caps the account actually reports', () => {
@@ -491,8 +491,8 @@ describe('rows the tier cannot spend on', () => {
       plan: 'go',
     })
     expect(plan.spentUsd).toBe(0)
-    expect(plan.poolUsd).toBe(100)
-    expect(totalShare(plan.rows, { flash: 10 }, plan.poolUsd)).toBeCloseTo(0.1, 6)
+    expect(plan.poolUsd).toBe(120)
+    expect(totalShare(plan.rows, { flash: 10 }, plan.poolUsd)).toBeCloseTo(10 / 120, 6)
   })
 
   it('plans a duplicated catalog id once, not twice', () => {

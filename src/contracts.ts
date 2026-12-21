@@ -116,9 +116,10 @@ export interface KodoPlanInfo {
  * silent drift here is invisible until a reader's estimate is wrong.
  */
 export const KODO_PLAN_INFO: Readonly<Record<KodoPlan, KodoPlanInfo>> = {
-  lite: { priceUsd: 4.99, monthlyUsd: 40, fiveHourUsd: 10, weeklyUsd: 20 },
-  go: { priceUsd: 9.9, monthlyUsd: 100, fiveHourUsd: 25, weeklyUsd: 50 },
-  pro: { priceUsd: 19.9, monthlyUsd: 250, fiveHourUsd: 50, weeklyUsd: 100 },
+  lite: { priceUsd: 4.99, monthlyUsd: 60, fiveHourUsd: 9, weeklyUsd: 18 },
+  go: { priceUsd: 9.9, monthlyUsd: 120, fiveHourUsd: 18, weeklyUsd: 36 },
+  pro: { priceUsd: 19.9, monthlyUsd: 250, fiveHourUsd: 37.5, weeklyUsd: 75 },
+  // Legacy tier: the gateway no longer sells it, kept so a saved selection still resolves.
   max: { priceUsd: 99, monthlyUsd: 1250, fiveHourUsd: 400, weeklyUsd: 625 },
 }
 

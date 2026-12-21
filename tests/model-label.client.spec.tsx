@@ -68,7 +68,7 @@ describe('OpenKodo option rows', () => {
     expect(row.getAttribute('title')).toContain('90% cache hit')
     expect(row.getAttribute('title')).toContain('500 output tokens')
     expect(row.getAttribute('title')).toContain('Go ($9.9)')
-    expect(row.getAttribute('title')).toContain('$25.00')
+    expect(row.getAttribute('title')).toContain('$18.00')
     expect(screen.getByText('DeepSeek V4')).toBeTruthy()
   })
 

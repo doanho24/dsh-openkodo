@@ -116,9 +116,9 @@ describe('estimateModelQuota', () => {
     const go = estimateModelQuota({ model: flash, plan: 'go', nowMs: offPeak })!
     expect(go).toMatchObject({ kind: 'kodo', requestUsd, limited: false, hasContextTiers: false, peakFactor: 2.2 })
     expect(go.fullRequests).toEqual({
-      rolling: Math.floor(25 / requestUsd),
-      weekly: Math.floor(50 / requestUsd),
-      monthly: Math.floor(100 / requestUsd),
+      rolling: Math.floor(18 / requestUsd),
+      weekly: Math.floor(36 / requestUsd),
+      monthly: Math.floor(120 / requestUsd),
     })
     const max = estimateModelQuota({ model: flash, plan: 'max', nowMs: offPeak })!
     expect(max.fullRequests.rolling).toBe(Math.floor(400 / requestUsd))
@@ -133,7 +133,7 @@ describe('estimateModelQuota', () => {
   it('uses the pricing page standard shape when one is given', () => {
     const standard = estimateModelQuota({ model: flash, plan: 'go', tokens: STANDARD_REQUEST_TOKENS, nowMs: offPeak })!
     expect(standard.requestUsd).toBeCloseTo(estimateRequestCostUsd(flash.price, STANDARD_REQUEST_TOKENS, offPeak)!, 12)
-    expect(standard.fullRequests.rolling).toBe(Math.floor(25 / standard.requestUsd))
+    expect(standard.fullRequests.rolling).toBe(Math.floor(18 / standard.requestUsd))
   })
 
   it('scales estimated requests down while the model is inside its peak window', () => {

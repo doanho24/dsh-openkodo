@@ -24,9 +24,9 @@ describe('published tier table', () => {
     // Diffed against the live endpoint by `scripts/check-plans.mjs`; these are
     // the values that endpoint reported, so a drift here fails this test.
     expect(KODO_PLAN_INFO).toEqual({
-      lite: { priceUsd: 4.99, monthlyUsd: 40, fiveHourUsd: 10, weeklyUsd: 20 },
-      go: { priceUsd: 9.9, monthlyUsd: 100, fiveHourUsd: 25, weeklyUsd: 50 },
-      pro: { priceUsd: 19.9, monthlyUsd: 250, fiveHourUsd: 50, weeklyUsd: 100 },
+      lite: { priceUsd: 4.99, monthlyUsd: 60, fiveHourUsd: 9, weeklyUsd: 18 },
+      go: { priceUsd: 9.9, monthlyUsd: 120, fiveHourUsd: 18, weeklyUsd: 36 },
+      pro: { priceUsd: 19.9, monthlyUsd: 250, fiveHourUsd: 37.5, weeklyUsd: 75 },
       max: { priceUsd: 99, monthlyUsd: 1250, fiveHourUsd: 400, weeklyUsd: 625 },
     })
   })

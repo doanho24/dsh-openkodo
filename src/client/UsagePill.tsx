@@ -8,6 +8,7 @@ import {
   accountPlanOf,
   DEFAULT_KODO_PLAN,
   KODO_PLANS,
+  KODO_PLAN_INFO,
   DEFAULT_USAGE_PILL_BORDER,
   DEFAULT_USAGE_PILL_STYLE,
   USAGE_PILL_STYLES,
@@ -34,6 +35,7 @@ import {
   displayPercent,
   failoverNoticeText,
   formatDateTime,
+  formatCredits,
   isWindowLimited,
   lastRequestText,
   monthlyLines,
@@ -866,6 +868,11 @@ function ActiveUsage({ readUsage, readAccountUsage, readModels, catalog, t, getL
   const monthlyAlert = Boolean(usage && windowTone(usage.monthly) !== 'normal')
   const limited = Boolean(usage && (isWindowLimited(usage.rolling) || isWindowLimited(usage.weekly) || isWindowLimited(usage.monthly)))
   const lastRequest = usage ? lastRequestText(usage, t, getLocale?.()) : undefined
+  // The gateway names the tier it is billing ("Go"); its published price backs
+  // the estimate table, so an unknown name simply shows no price.
+  const planTier = usage?.plan === undefined
+    ? undefined : KODO_PLANS.find(entry => entry.toLowerCase() === usage.plan!.trim().toLowerCase())
+  const planPrice = planTier === undefined ? undefined : KODO_PLAN_INFO[planTier].priceUsd
   const iconLabel = usage
     ? t('quotaIconLabel', {
       rolling: t('usageRollingShort'), rollingLeft: remainingShare(usage.rolling),
@@ -1091,26 +1098,36 @@ function ActiveUsage({ readUsage, readAccountUsage, readModels, catalog, t, getL
             onClick={() => { retry.current() }}>{t(refreshing ? 'usageRefreshing' : 'usageRetry')}</button>
         </div> : null}
         {usage ? <>
-          {usage.plan ? <p className={css.sectionTitle}>{t('usagePlanLabel')}: {usage.plan}</p> : null}
+          {usage.plan ? <p className={css.sectionTitle}>
+            <span className={css.planBadge}>{t('usagePlanLabel')}: {usage.plan}</span>
+            {planPrice === undefined ? null : <span className={css.planPrice}>{formatCredits(planPrice, getLocale?.())}</span>}
+          </p> : null}
           <div className={css.windows}>
             {(['rolling', 'weekly', 'monthly'] as const).map(key => {
               const item = usage[key]
               // A wallet-only account has no pool to spend from, so the row must
               // not read as "0% of nothing".
               const walletOnly = key === 'monthly' && usage.monthly.limit === undefined
-              const lines = key === 'monthly' ? monthlyLines(usage, t, getLocale?.()) : { amount: spendAmount(item, t, getLocale?.()) }
+              const lines = key === 'monthly' ? monthlyLines(usage, t, getLocale?.()) : {
+                amount: spendAmount(item, t, getLocale?.()),
+                note: item.used === undefined || item.limit === undefined ? undefined
+                  : t('usageRemaining', { amount: formatCredits(Math.max(0, item.limit - item.used), getLocale?.()) }),
+              }
+              const level = windowTone(item)
               return <div className={css.win} key={key}>
                 <div className={css.meta}>
                   <span className={css.winLabel}>{t(`usage_${key}`)}</span>
                   <span className={css.winReset}>{key === 'monthly'
                     ? monthlyResetText(item.resetsAt, t, getLocale?.())
                     : releaseText(item.resetsAt, t, getLocale?.())}</span>
-                  {walletOnly ? null : <strong className={css.winPercent}>{displayPercent(item)}%</strong>}
+                  {walletOnly ? null : <strong className={css.winPercent} data-level={level}>{displayPercent(item)}%</strong>}
                 </div>
                 {walletOnly ? null : <progress className={[usageLevel(item), key === 'rolling' ? css.progressRolling : key === 'weekly' ? css.progressWeekly : css.progressMonthly].filter(Boolean).join(' ')}
                   aria-label={t(`usage_${key}`)} max={100} value={Math.min(100, item.percent)} />}
-                {lines.amount ? <div className={css.winAmount}>{lines.amount}</div> : null}
-                {lines.note ? <div className={css.winNote}>{lines.note}</div> : null}
+                {lines.amount || lines.note ? <div className={css.winFigures}>
+                  {lines.amount ? <span className={css.winAmount}>{lines.amount}</span> : null}
+                  {lines.note ? <span className={css.winNote}>{lines.note}</span> : null}
+                </div> : null}
                 {item.status === 'rate-limited' && <div className={css.limitedText}>{t('usageLimited')}</div>}
               </div>
             })}

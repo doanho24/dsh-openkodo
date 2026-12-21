@@ -190,6 +190,29 @@ describe('popover windows', () => {
     await openPanel(props)
     expect(screen.getByRole('dialog').textContent).toContain('Plan: Pro')
   })
+
+  it('prices the gateway plan in the header and pairs each window amount with its remainder', async () => {
+    const { props } = harness()
+    await openPanel(props)
+    const dialog = screen.getByRole('dialog')
+    // Go is $9.9 on the published tier table; the name is the gateway's own.
+    expect(dialog.textContent).toContain('Plan: Go')
+    expect(dialog.textContent).toContain('$9.90')
+    const rolling = within(dialog).getByText('5h').closest('div')!.parentElement!
+    expect(rolling.textContent).toContain('$6.00 / $25.00')
+    expect(rolling.textContent).toContain('Remaining $19.00')
+    const weekly = within(dialog).getByText('7d').closest('div')!.parentElement!
+    expect(weekly.textContent).toContain('$9.00 / $50.00')
+    expect(weekly.textContent).toContain('Remaining $41.00')
+  })
+
+  it('shows no plan price for a tier the table does not know', async () => {
+    const { props } = harness({ usage: usageOf({ plan: 'Enterprise' }) })
+    await openPanel(props)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain('Plan: Enterprise')
+    expect(dialog.textContent).not.toContain('$9.90')
+  })
 })
 
 describe('popover scope', () => {

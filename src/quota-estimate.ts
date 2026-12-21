@@ -8,6 +8,7 @@ import {
   type KodoUsage,
   type UsageWindow,
 } from './contracts.ts'
+import { isCurrentlyFree, isPeakTime } from './pricing.ts'
 
 export const QUOTA_WORKLOAD_PROFILES = ['chat', 'coding', 'agent'] as const
 
@@ -93,6 +94,8 @@ export interface ModelQuotaInput {
   profile?: QuotaWorkloadProfile
   /** Explicit token shape; overrides {@link ModelQuotaInput.profile}. */
   tokens?: RequestTokens
+  /** Clock deciding peak rates and limited-time free windows; defaults to now. */
+  nowMs?: number
 }
 
 function isLimited(window: UsageWindow): boolean {
@@ -105,16 +108,23 @@ function isLimited(window: UsageWindow): boolean {
  * @param tokens - the request's token shape.
  * @returns the cost in US dollars, or undefined when the tariff is unusable.
  */
-export function estimateRequestCostUsd(price: KodoModelPrice | undefined, tokens: RequestTokens = TYPICAL_REQUEST_TOKENS): number | undefined {
-  if (!price) return undefined
+export function estimateRequestCostUsd(
+  price: KodoModelPrice | undefined,
+  tokens: RequestTokens = TYPICAL_REQUEST_TOKENS,
+  nowMs: number = Date.now(),
+): number | undefined {
+  if (!price || isCurrentlyFree(price, nowMs)) return undefined
   const totalInput = tokens.input + tokens.cacheRead
-  let rates: KodoModelPrice = price
+  let rates: Pick<KodoModelPrice, 'input' | 'output' | 'cacheRead' | 'cacheWrite'> = price
   for (const tier of price.tiers ?? []) {
     if (totalInput > tier.inputTokensAbove) rates = tier
   }
   // A tariff without a published cache discount prices cached tokens as input.
   const cacheReadRate = rates.cacheRead > 0 ? rates.cacheRead : rates.input
-  const usd = (tokens.input * rates.input + tokens.cacheRead * cacheReadRate + tokens.output * rates.output) / 1_000_000
+  // The published base is the off-peak rate for a tariff with a peak factor;
+  // inside a peak window the same factor applies to every token category.
+  const factor = price.peakFactor !== undefined && isPeakTime(nowMs) ? price.peakFactor : 1
+  const usd = factor * (tokens.input * rates.input + tokens.cacheRead * cacheReadRate + tokens.output * rates.output) / 1_000_000
   return Number.isFinite(usd) && usd > 0 ? usd : undefined
 }
 
@@ -159,8 +169,8 @@ export function effectiveUsageRemaining(usage: KodoUsage): EffectiveRemaining | 
  * @param monthlyUsd - the pool the tier funds; the standard anchor.
  * @returns the multiple, or undefined when the model has no usable tariff.
  */
-export function estimateModelMultiplier(price: KodoModelPrice | undefined, monthlyUsd: number): number | undefined {
-  const requestUsd = estimateRequestCostUsd(price, STANDARD_REQUEST_TOKENS)
+export function estimateModelMultiplier(price: KodoModelPrice | undefined, monthlyUsd: number, nowMs: number = Date.now()): number | undefined {
+  const requestUsd = estimateRequestCostUsd(price, STANDARD_REQUEST_TOKENS, nowMs)
   if (requestUsd === undefined || !Number.isFinite(monthlyUsd) || monthlyUsd <= 0) return undefined
   const multiplier = requestUsd * STANDARD_REQUESTS_PER_POOL / monthlyUsd
   return Number.isFinite(multiplier) && multiplier > 0 ? multiplier : undefined
@@ -189,7 +199,8 @@ export function formatQuotaMultiplier(value: number): string {
  */
 export function estimateModelQuota(input: ModelQuotaInput): ModelQuotaEstimate | undefined {
   const tokens = input.tokens ?? QUOTA_WORKLOAD_TOKENS[input.profile ?? 'coding']
-  const requestUsd = estimateRequestCostUsd(input.model.price, tokens)
+  const nowMs = input.nowMs ?? Date.now()
+  const requestUsd = estimateRequestCostUsd(input.model.price, tokens, nowMs)
   if (requestUsd === undefined) return undefined
   const plan = KODO_PLAN_INFO[input.plan ?? DEFAULT_KODO_PLAN]
   const usage = input.usage
@@ -209,7 +220,7 @@ export function estimateModelQuota(input: ModelQuotaInput): ModelQuotaEstimate |
     requestUsd,
     // The multiplier is defined on the standard shape, not on whichever token
     // shape this call priced, so the badge says the same thing everywhere.
-    multiplier: estimateModelMultiplier(input.model.price, plan.monthlyUsd) ?? 0,
+    multiplier: estimateModelMultiplier(input.model.price, plan.monthlyUsd, nowMs) ?? 0,
     fullRequests,
     limited: false,
     hasContextTiers: tiers.length > 0,

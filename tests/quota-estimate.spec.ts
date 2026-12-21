@@ -27,6 +27,10 @@ const flash: KodoModel = {
   id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash',
   price: { input: 0.3, output: 1.2, cacheRead: 0.06, cacheWrite: 0, peakFactor: 2.2 },
 }
+/** Monday 00:00 UTC, outside OpenKodo's DeepSeek peak windows. */
+const offPeak = Date.UTC(2026, 11, 21, 0, 0)
+/** Monday 02:00 UTC, inside the 01:00–04:00 UTC peak window. */
+const peak = Date.UTC(2026, 11, 21, 2, 0)
 
 describe('estimateRequestCostUsd', () => {
   it('weights a typical cached coding request and falls back to the input price when cacheRead is zero', () => {
@@ -35,7 +39,9 @@ describe('estimateRequestCostUsd', () => {
       + TYPICAL_REQUEST_TOKENS.cacheRead * 0.06
       + TYPICAL_REQUEST_TOKENS.output * 1.2
     ) / 1_000_000
-    expect(estimateRequestCostUsd(flash.price)).toBeCloseTo(expected, 10)
+    expect(estimateRequestCostUsd(flash.price, undefined, offPeak)).toBeCloseTo(expected, 10)
+    // Inside a peak window the same request costs the peak factor more.
+    expect(estimateRequestCostUsd(flash.price, undefined, peak)).toBeCloseTo(expected * 2.2, 10)
 
     const uncached = estimateRequestCostUsd({ input: 1, output: 3, cacheRead: 0, cacheWrite: 0 })
     const expectedUncached = (
@@ -61,6 +67,13 @@ describe('estimateRequestCostUsd', () => {
   it('has no cost for an unpriced model or a tariff that prices nothing', () => {
     expect(estimateRequestCostUsd(undefined)).toBeUndefined()
     expect(estimateRequestCostUsd({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })).toBeUndefined()
+  })
+
+  it('treats a model free while its free-until window is open and prices it normally afterwards', () => {
+    const price = { ...flash.price, freeUntil: '2027-12-31T00:00:00Z' }
+    expect(estimateRequestCostUsd(price, undefined, offPeak)).toBeUndefined()
+    expect(estimateRequestCostUsd(price, undefined, Date.parse('2028-01-01T00:00:00Z'))).toBeCloseTo(
+      estimateRequestCostUsd(flash.price, undefined, Date.parse('2028-01-01T00:00:00Z'))!, 12)
   })
 })
 
@@ -99,53 +112,62 @@ describe('effectiveUsageRemaining', () => {
 
 describe('estimateModelQuota', () => {
   it('computes full-window request counts from the plan and the chosen workload', () => {
-    const requestUsd = estimateRequestCostUsd(flash.price)!
-    const go = estimateModelQuota({ model: flash, plan: 'go' })!
+    const requestUsd = estimateRequestCostUsd(flash.price, undefined, offPeak)!
+    const go = estimateModelQuota({ model: flash, plan: 'go', nowMs: offPeak })!
     expect(go).toMatchObject({ kind: 'kodo', requestUsd, limited: false, hasContextTiers: false, peakFactor: 2.2 })
     expect(go.fullRequests).toEqual({
       rolling: Math.floor(25 / requestUsd),
       weekly: Math.floor(50 / requestUsd),
       monthly: Math.floor(100 / requestUsd),
     })
-    const max = estimateModelQuota({ model: flash, plan: 'max' })!
+    const max = estimateModelQuota({ model: flash, plan: 'max', nowMs: offPeak })!
     expect(max.fullRequests.rolling).toBe(Math.floor(400 / requestUsd))
     // A bigger request shape allows fewer requests.
-    const chat = estimateModelQuota({ model: flash, plan: 'go', profile: 'chat' })!
-    const coding = estimateModelQuota({ model: flash, plan: 'go', profile: 'coding' })!
-    const agent = estimateModelQuota({ model: flash, plan: 'go', profile: 'agent' })!
+    const chat = estimateModelQuota({ model: flash, plan: 'go', profile: 'chat', nowMs: offPeak })!
+    const coding = estimateModelQuota({ model: flash, plan: 'go', profile: 'coding', nowMs: offPeak })!
+    const agent = estimateModelQuota({ model: flash, plan: 'go', profile: 'agent', nowMs: offPeak })!
     expect(chat.fullRequests.monthly!).toBeGreaterThan(coding.fullRequests.monthly!)
     expect(coding.fullRequests.monthly!).toBeGreaterThan(agent.fullRequests.monthly!)
   })
 
   it('uses the pricing page standard shape when one is given', () => {
-    const standard = estimateModelQuota({ model: flash, plan: 'go', tokens: STANDARD_REQUEST_TOKENS })!
-    expect(standard.requestUsd).toBeCloseTo(estimateRequestCostUsd(flash.price, STANDARD_REQUEST_TOKENS)!, 12)
+    const standard = estimateModelQuota({ model: flash, plan: 'go', tokens: STANDARD_REQUEST_TOKENS, nowMs: offPeak })!
+    expect(standard.requestUsd).toBeCloseTo(estimateRequestCostUsd(flash.price, STANDARD_REQUEST_TOKENS, offPeak)!, 12)
     expect(standard.fullRequests.rolling).toBe(Math.floor(25 / standard.requestUsd))
   })
 
+  it('scales estimated requests down while the model is inside its peak window', () => {
+    const offPeakEstimate = estimateModelQuota({ model: flash, plan: 'go', nowMs: offPeak })!
+    const peakEstimate = estimateModelQuota({ model: flash, plan: 'go', nowMs: peak })!
+    expect(peakEstimate.requestUsd).toBeCloseTo(offPeakEstimate.requestUsd * 2.2, 12)
+    expect(peakEstimate.multiplier).toBeCloseTo(offPeakEstimate.multiplier * 2.2, 12)
+    expect(peakEstimate.fullRequests.rolling).toBeLessThan(offPeakEstimate.fullRequests.rolling!)
+    expect(peakEstimate.peakFactor).toBe(2.2)
+  })
+
   it('reports live remaining requests and the limiting window', () => {
-    const requestUsd = estimateRequestCostUsd(flash.price)!
-    const live = estimateModelQuota({ model: flash, plan: 'go', usage: usageOf() })!
+    const requestUsd = estimateRequestCostUsd(flash.price, undefined, offPeak)!
+    const live = estimateModelQuota({ model: flash, plan: 'go', usage: usageOf(), nowMs: offPeak })!
     expect(live.remainingRequests).toBe(Math.floor(37.5 / requestUsd))
     expect(live.bottleneck).toBe('rolling')
     expect(live.limited).toBe(false)
-    const exhausted = estimateModelQuota({ model: flash, plan: 'go', usage: usageOf({ rolling: window(50, 50, true) }) })!
+    const exhausted = estimateModelQuota({ model: flash, plan: 'go', usage: usageOf({ rolling: window(50, 50, true) }), nowMs: offPeak })!
     expect(exhausted).toMatchObject({ remainingRequests: 0, bottleneck: 'rolling', limited: true })
   })
 
   it('lets a model-scoped 5-hour request guardrail become the bottleneck', () => {
     const usage = readOpenKodoUsage(usageBody({ model_window: { model: 'deepseek-v4.1-flash', used: 490, limit: 500 } }))
-    const estimate = estimateModelQuota({ model: flash, plan: 'go', usage })!
+    const estimate = estimateModelQuota({ model: flash, plan: 'go', usage, nowMs: offPeak })!
     expect(estimate.guardrail).toEqual({ used: 490, limit: 500, remaining: 10 })
     expect(estimate.remainingRequests).toBe(10)
     expect(estimate.bottleneck).toBe('requests')
     expect(estimate.limited).toBe(false)
     // A guardrail that belongs to another model never limits this one.
     const other = readOpenKodoUsage(usageBody({ model_window: { model: 'kimi-k3', used: 499, limit: 500 } }))
-    expect(estimateModelQuota({ model: flash, plan: 'go', usage: other })?.guardrail).toBeUndefined()
+    expect(estimateModelQuota({ model: flash, plan: 'go', usage: other, nowMs: offPeak })?.guardrail).toBeUndefined()
     // An account-wide guardrail applies to every model.
     const accountWide = readOpenKodoUsage(usageBody({ model_window: { used: 500, limit: 500 } }))
-    const limited = estimateModelQuota({ model: flash, plan: 'go', usage: accountWide })!
+    const limited = estimateModelQuota({ model: flash, plan: 'go', usage: accountWide, nowMs: offPeak })!
     expect(limited).toMatchObject({ remainingRequests: 0, bottleneck: 'requests', limited: true })
   })
 

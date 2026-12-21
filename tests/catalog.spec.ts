@@ -730,6 +730,19 @@ describe('settings RPC and lifecycle', () => {
     const price = { input: 1, output: 4, cacheRead: 0.1, cacheWrite: 1.25, peakFactor: 2,
       tiers: [{ inputTokensAbove: 200000, input: 2, output: 8, cacheRead: 0.1, cacheWrite: 1.25 }] }
     expect(parseKodoModelCatalog({ ...value, models: [{ id: 'same', price }] }).models[0]?.price).toEqual(price)
+    const promoted = { ...price, discountPercent: 20, list: { input: 1.25, output: 5, cacheRead: 0.125 }, freeUntil: '2027-12-31T00:00:00Z' }
+    expect(parseKodoModelCatalog({ ...value, models: [{ id: 'same', price: promoted }] }).models[0]?.price).toEqual(promoted)
+    // Optional promotion metadata is display-only too: malformed values are dropped, the tariff stays.
+    for (const [broken, expected] of [
+      [{ discountPercent: 0 }, { ...price }],
+      [{ discountPercent: 101 }, { ...price }],
+      [{ list: { input: -1, output: 5 } }, { ...price }],
+      [{ list: { input: 1, output: '5' } }, { ...price }],
+      [{ freeUntil: 'soon' }, { ...price }],
+      [{ freeUntil: 20271231 }, { ...price }],
+    ] as const) {
+      expect(parseKodoModelCatalog({ ...value, models: [{ id: 'same', price: { ...price, ...broken } }] }).models[0]?.price).toEqual(expected)
+    }
     // A malformed tariff is display-only: the model stays, its price does not.
     for (const broken of [{ ...price, input: -1 }, { ...price, output: '4' }, { ...price, cacheRead: Number.NaN }]) {
       expect(parseKodoModelCatalog({ ...value, models: [{ id: 'same', price: broken }] }).models[0]?.price).toBeUndefined()

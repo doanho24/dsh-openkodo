@@ -72,6 +72,8 @@ export interface ModelQuotaInput {
     profile?: QuotaWorkloadProfile;
     /** Explicit token shape; overrides {@link ModelQuotaInput.profile}. */
     tokens?: RequestTokens;
+    /** Clock deciding peak rates and limited-time free windows; defaults to now. */
+    nowMs?: number;
 }
 /**
  * Cost of one request at a published tariff.
@@ -79,7 +81,7 @@ export interface ModelQuotaInput {
  * @param tokens - the request's token shape.
  * @returns the cost in US dollars, or undefined when the tariff is unusable.
  */
-export declare function estimateRequestCostUsd(price: KodoModelPrice | undefined, tokens?: RequestTokens): number | undefined;
+export declare function estimateRequestCostUsd(price: KodoModelPrice | undefined, tokens?: RequestTokens, nowMs?: number): number | undefined;
 /** Credits a spend window still allows; undefined when its absolute amounts are unknown. */
 export declare function windowRemaining(window: UsageWindow): number | undefined;
 /**
@@ -96,7 +98,7 @@ export declare function effectiveUsageRemaining(usage: KodoUsage): EffectiveRema
  * @param monthlyUsd - the pool the tier funds; the standard anchor.
  * @returns the multiple, or undefined when the model has no usable tariff.
  */
-export declare function estimateModelMultiplier(price: KodoModelPrice | undefined, monthlyUsd: number): number | undefined;
+export declare function estimateModelMultiplier(price: KodoModelPrice | undefined, monthlyUsd: number, nowMs?: number): number | undefined;
 /**
  * Format one multiplier for a compact badge.
  *

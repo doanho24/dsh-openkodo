@@ -479,6 +479,19 @@ export interface KodoModelPrice {
   tiers?: readonly KodoModelPriceTier[]
   /** Peak-window multiplier relative to the standard rates (DeepSeek peak hours), when published. */
   peakFactor?: number
+  /** List rates before a promotional discount, when the catalog publishes one. */
+  list?: KodoModelListPrice
+  /** Promotional discount percentage applied to the list rates, when positive. */
+  discountPercent?: number
+  /** ISO-8601 instant until which the gateway serves this model at no charge. */
+  freeUntil?: string
+}
+
+/** Pre-discount standard rates; the gateway publishes no cache-write list rate. */
+export interface KodoModelListPrice {
+  input: number
+  output: number
+  cacheRead?: number
 }
 
 /** One context-tier tariff; `inputTokensAbove` is the last context still on the previous tier. */
@@ -528,6 +541,21 @@ export function parseKodoModelPrice(value: unknown): KodoModelPrice | undefined 
         cacheRead: tierRates[2]!, cacheWrite: tierRates[3]! })
     }
     price.tiers = tiers
+  }
+  if (row.list !== undefined) {
+    const list = row.list
+    if (list && typeof list === 'object' && !Array.isArray(list)) {
+      const raw = list as Record<string, unknown>
+      const input = priceRate(raw.input), output = priceRate(raw.output), cacheRead = priceRate(raw.cacheRead)
+      if (input !== undefined && output !== undefined) {
+        price.list = { input, output, ...(cacheRead === undefined || cacheRead === 0 ? {} : { cacheRead }) }
+      }
+    }
+  }
+  const discount = priceRate(row.discountPercent)
+  if (discount !== undefined && discount > 0 && discount <= 100) price.discountPercent = discount
+  if (typeof row.freeUntil === 'string' && row.freeUntil.length <= 64 && Number.isFinite(Date.parse(row.freeUntil))) {
+    price.freeUntil = row.freeUntil
   }
   return price
 }

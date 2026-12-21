@@ -2,8 +2,9 @@
 import { useEffect, useState } from 'react'
 import { KODO_PLAN_INFO, type KodoModel, type KodoPlan } from '../contracts.ts'
 import { resolveModelCatalogBadge } from '../model-badge.ts'
-import { STANDARD_REQUEST_TOKENS, estimateModelQuota } from '../quota-estimate.ts'
-import { formatCredits, formatTokenCount, type en } from './presentation.ts'
+import { discountPercentOf, isCurrentlyFree, isPeakTime } from '../pricing.ts'
+import { STANDARD_REQUEST_TOKENS, estimateModelMultiplier, estimateModelQuota, formatQuotaMultiplier } from '../quota-estimate.ts'
+import { formatCredits, formatFreeUntil, formatTokenCount, type en } from './presentation.ts'
 
 export type BadgeTranslate = (key: keyof typeof en, params?: Record<string, unknown>) => string
 
@@ -13,7 +14,7 @@ export interface ModelRequestBadge {
   readonly text: string
   readonly title: string
   readonly ariaLabel: string
-  readonly tone: 'neutral' | 'warning' | 'free'
+  readonly tone: 'neutral' | 'warning' | 'free' | 'peak'
 }
 
 /**
@@ -52,41 +53,67 @@ export function resolveModelRequestBadge(input: {
   plan: KodoPlan
   t: BadgeTranslate
   locale?: string
+  /** Clock deciding the active peak window and limited-time free status. */
+  nowMs?: number
 }): ModelRequestBadge | undefined {
   const { model, plan, t, locale } = input
-  const badge = resolveModelCatalogBadge({ model, plan })
+  const nowMs = input.nowMs ?? Date.now()
+  const badge = resolveModelCatalogBadge({ model, plan, nowMs })
   if (badge === undefined) return undefined
   const text = badgeText(badge.text, locale)
+  const price = model.price
+  const free = isCurrentlyFree(price, nowMs)
+  const freeUntil = free && price?.freeUntil !== undefined && Number.isFinite(Date.parse(price.freeUntil))
+    ? formatFreeUntil(price.freeUntil, locale) : undefined
+  const activePeak = !free && price?.peakFactor !== undefined && isPeakTime(nowMs)
   // Full 5-hour requests at this price, for the tooltip's "≈N calls" line.
-  const rolling = estimateModelQuota({ model, plan, tokens: STANDARD_REQUEST_TOKENS })?.fullRequests.rolling
+  const rolling = estimateModelQuota({ model, plan, tokens: STANDARD_REQUEST_TOKENS, nowMs })?.fullRequests.rolling
+  const lines = [t('modelBadgeTitle', {
+    basis: t('modelBadgeBasis'),
+    cap: t('modelBadgeCap', {
+      plan: t(`kodoPlan_${plan}`),
+      cap: formatCredits(KODO_PLAN_INFO[plan].fiveHourUsd, locale),
+    }),
+  })]
+  if (freeUntil !== undefined) lines.unshift(t('modelBadgeFreeUntil', { date: freeUntil }))
+  if (price !== undefined && price.peakFactor !== undefined) {
+    const current = estimateModelMultiplier(price, KODO_PLAN_INFO[plan].monthlyUsd, nowMs)
+    if (current !== undefined) {
+      const offPeak = activePeak ? current / price.peakFactor : current
+      const peak = activePeak ? current : current * price.peakFactor
+      lines.push(t(activePeak ? 'modelMultiplierPeakActiveNote' : 'modelMultiplierPeakScheduleNote', {
+        factor: price.peakFactor,
+        offPeak: formatQuotaMultiplier(offPeak),
+        peak: formatQuotaMultiplier(peak),
+      }))
+    }
+  }
+  const discount = free ? undefined : discountPercentOf(price)
+  if (discount !== undefined) lines.push(t('modelBadgeDiscount', { percent: discount }))
   return {
     text,
-    title: t('modelBadgeTitle', {
-      basis: t('modelBadgeBasis'),
-      cap: t('modelBadgeCap', {
-        plan: t(`kodoPlan_${plan}`),
-        cap: formatCredits(KODO_PLAN_INFO[plan].fiveHourUsd, locale),
-      }),
-    }),
+    title: lines.join('\n'),
     // The visible badge is the multiplier, so the accessible name says the same
     // thing; the absolute request count stays in the tooltip for the reader who
     // wants it. Two different scales in one control would read as a bug. A free
     // model has no multiplier, so it names the fact instead.
-    ariaLabel: badge.tone === 'free' ? t('modelFreeAria') : t('modelMultiplierAria', { multiplier: text }),
-    tone: badge.tone === 'warning' ? 'warning' : badge.tone === 'free' ? 'free' : 'neutral',
+    ariaLabel: free
+      ? freeUntil !== undefined ? t('modelFreeUntilAria', { date: freeUntil }) : t('modelFreeAria')
+      : t('modelMultiplierAria', { multiplier: text }),
+    tone: free ? 'free' : activePeak ? 'peak' : badge.tone === 'warning' ? 'warning' : 'neutral',
   }
 }
 
 const MAX_DELAY_MS = 2_147_483_647
 
-function nextUtcMidnightMs(nowMs: number): number {
-  const now = new Date(nowMs)
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+function nextUtcHourMs(nowMs: number): number {
+  return Math.floor(nowMs / 3_600_000 + 1) * 3_600_000
 }
 
 /**
- * Subscribe to a clock that ticks at the next UTC midnight (the boundary the
- * seven-day NEW badge uses) and whenever the document regains visibility.
+ * Subscribe to a clock that ticks at each UTC hour boundary — covering UTC
+ * midnight for the seven-day NEW badge and the 01:00/04:00/06:00/10:00 peak
+ * transitions — and whenever the document regains visibility.
  * @returns the current time in milliseconds.
  */
 export function useUtcDayClock(): number {
@@ -94,7 +121,7 @@ export function useUtcDayClock(): number {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const scheduleNext = (currentMs: number): void => {
-      const delay = Math.min(Math.max(100, nextUtcMidnightMs(currentMs) - currentMs + 50), MAX_DELAY_MS)
+      const delay = Math.min(Math.max(100, nextUtcHourMs(currentMs) - currentMs + 50), MAX_DELAY_MS)
       timer = setTimeout(() => {
         const nextMs = Date.now()
         setNow(nextMs)

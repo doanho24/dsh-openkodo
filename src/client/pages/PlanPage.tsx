@@ -118,6 +118,7 @@ export function PlanPage({ state, actions, locale }: PageViewProps) {
         : current.requests === undefined ? [] : [current.requests],
     },
     plan: tier,
+    nowMs: Date.now(),
     ...(allowances === undefined ? {} : { allowances }),
     windowCaps: onOwnTier
       ? { fiveHourUsd: current?.rolling.limit, weeklyUsd: current?.weekly.limit }

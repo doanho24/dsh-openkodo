@@ -47,4 +47,6 @@ export declare function resolveActiveKodoPlan(settings: AccountSettings): KodoPl
 export declare function resolveModelCatalogBadge(input: {
     model: Pick<KodoModel, 'id' | 'price'>;
     plan: KodoPlan;
+    /** Clock deciding the active peak window and limited-time free status. */
+    nowMs?: number;
 }): CatalogBadge | undefined;

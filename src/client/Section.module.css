@@ -1187,6 +1187,9 @@
 .modelMultiplier[data-tone='peak'] { color: var(--kodo-warning); font-weight: 500; }
 /* A model the gateway serves at no charge carries the word instead of a ratio. */
 .modelMultiplier[data-tone='free'] { color: var(--kodo-success); font-weight: 500; }
+.modelPeakBadge { flex: none; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--kodo-warning) 28%, transparent); border-radius: var(--kodo-radius-small); color: var(--kodo-warning); font-family: var(--kodo-number-font); font-size: 10.5px; line-height: 15px; white-space: nowrap; }
+.modelPeakBadge[data-active='true'] { border-color: color-mix(in srgb, var(--kodo-warning) 55%, transparent); background: color-mix(in srgb, var(--kodo-warning) 14%, transparent); font-weight: 600; }
+.discountBadge { flex: none; padding: 0 6px; border-radius: 999px; color: var(--kodo-success); background: color-mix(in srgb, var(--kodo-success) 14%, transparent); font-family: var(--kodo-number-font); font-size: 10.5px; line-height: 16px; font-weight: 500; white-space: nowrap; }
 .modelGuardrail { flex: none; font-family: var(--kodo-number-font); font-size: 10.5px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--kodo-muted); }
 .planRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 6px 10px; border: 1px solid var(--kodo-border); border-radius: var(--kodo-radius-option); background: var(--kodo-surface-sunken); }
 .planMeta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--kodo-text); }
@@ -1223,6 +1226,11 @@
 .statLabel { font-size: 11px; line-height: 1.5; color: var(--kodo-muted); }
 .savedBadge { font-size: 11px; line-height: 1.4; font-weight: 500; color: var(--kodo-success); }
 .priceLine { font-size: 12px; line-height: 1.5; color: var(--kodo-text); font-variant-numeric: tabular-nums; }
+.priceFreeActive { font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--kodo-success); }
+.priceDiscountRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.priceDiscountBadge { padding: 0 6px; border-radius: 999px; color: var(--kodo-success); background: color-mix(in srgb, var(--kodo-success) 14%, transparent); font-family: var(--kodo-number-font); font-size: 11px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+.priceListStruck { font-size: 11px; line-height: 1.5; color: var(--kodo-muted); text-decoration: line-through; font-variant-numeric: tabular-nums; }
+.pricePeak { font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--kodo-warning); font-variant-numeric: tabular-nums; }
 /* Tiers and the multiplier note are qualifiers of the line above, so they read
    one step quieter than the base rates they qualify. */
 .priceTier, .priceNote { font-size: 11px; line-height: 1.5; color: var(--kodo-muted); font-variant-numeric: tabular-nums; }

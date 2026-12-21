@@ -396,6 +396,62 @@ describe('models tab', () => {
     expect(chip.getAttribute('data-tone')).toBe('free')
   })
 
+  it('shows the peak multiplier per model and its peak rates beside the standard ones', () => {
+    const flash: KodoModel = {
+      id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', contextWindow: 1_000_000, maxTokens: 65_536,
+      protocol: 'openai-responses', family: 'DeepSeek', capabilities: ['text', 'reasoning'],
+      price: { input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0, peakFactor: 2 },
+    }
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      // Monday 00:00 UTC: outside the published peak windows.
+      vi.setSystemTime(Date.UTC(2026, 11, 21, 0, 0))
+      const offPeakView = renderModels({ models: [flash] })
+      const list = screen.getByRole('group', { name: en.modelsLabel })
+      const chip = within(list).getByText('Peak 2×')
+      expect(chip.getAttribute('data-active')).toBeNull()
+      fireEvent.click(within(list).getByRole('button', { name: /DeepSeek V4\.1 Flash 1214/ }))
+      const details = screen.getByRole('region', { name: en.modelDetails })
+      expect(within(details).getByText(/Peak rates \(2×\): Input \$0\.30 · Output \$1\.20 · Cache read \$0\.006/)).toBeTruthy()
+      expect(within(details).getByText(en.pricePeakHours)).toBeTruthy()
+      // Monday 02:00 UTC: inside the 01:00–04:00 UTC window, the chip lights up.
+      offPeakView.view.unmount()
+      vi.setSystemTime(Date.UTC(2026, 11, 21, 2, 0))
+      renderModels({ models: [flash] })
+      expect(within(screen.getByRole('group', { name: en.modelsLabel })).getByText('Peak 2×').getAttribute('data-active')).toBe('true')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows a limited-time free window and a discounted price with its struck list rates', () => {
+    const limited: KodoModel = {
+      id: 'subq-savant-1.4', name: 'SubQ Savant 1.4', contextWindow: 4_194_304, maxTokens: 65_536,
+      protocol: 'openai-responses', family: 'SubQ', capabilities: ['text', 'reasoning'],
+      price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0, freeUntil: '2099-12-31T00:00:00Z' },
+    }
+    const promo: KodoModel = {
+      id: 'muse-ember-1.1', name: 'Muse Ember 1.1', contextWindow: 1_048_576, maxTokens: 32_768,
+      protocol: 'openai-responses', family: 'Muse', capabilities: ['text', 'reasoning'],
+      price: { input: 0.056, output: 0.28, cacheRead: 0.0016, cacheWrite: 0, discountPercent: 20,
+        list: { input: 0.07, output: 0.35, cacheRead: 0.002 } },
+    }
+    renderModels({ models: [limited, promo] })
+    const list = screen.getByRole('group', { name: en.modelsLabel })
+    // The free-until model wears the Free word; the discounted one carries its percentage chip.
+    expect(within(list).getByText('Free').getAttribute('data-tone')).toBe('free')
+    expect(within(list).getByText('−20%').getAttribute('title')).toBe('20% off list price')
+    fireEvent.click(within(list).getByRole('button', { name: /SubQ Savant 1\.4/ }))
+    let details = screen.getByRole('region', { name: en.modelDetails })
+    expect(within(details).getByText('Free until Dec 31, 2099 — no per-token charge until then.')).toBeTruthy()
+    expect(within(details).getByText('Regular rates: Input $0.10 · Output $0.50 · Cache read $0.01')).toBeTruthy()
+    fireEvent.click(within(list).getByRole('button', { name: /Muse Ember 1\.1/ }))
+    details = screen.getByRole('region', { name: en.modelDetails })
+    expect(within(details).getAllByText('−20%').length).toBeGreaterThan(0)
+    expect(within(details).getByText('List price: Input $0.07 · Output $0.35 · Cache read $0.002')).toBeTruthy()
+    expect(within(details).getByText(/Input \$0\.056 · Output \$0\.28 · Cache read \$0\.0016/)).toBeTruthy()
+  })
+
   it('previews another plan and another workload profile in the estimate card', () => {
     renderModels()
     const details = screen.getByRole('region', { name: en.modelDetails })

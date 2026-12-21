@@ -10,7 +10,7 @@ import {
   type KodoPlan,
 } from './contracts.ts'
 import { estimateModelMultiplier, formatQuotaMultiplier } from './quota-estimate.ts'
-import { isFreeTariff } from './pricing.ts'
+import { isCurrentlyFree, isPeakTime } from './pricing.ts'
 
 export type CatalogBadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'free'
 
@@ -71,16 +71,22 @@ export function resolveActiveKodoPlan(settings: AccountSettings): KodoPlan {
 export function resolveModelCatalogBadge(input: {
   model: Pick<KodoModel, 'id' | 'price'>
   plan: KodoPlan
+  /** Clock deciding the active peak window and limited-time free status. */
+  nowMs?: number
 }): CatalogBadge | undefined {
+  const nowMs = input.nowMs ?? Date.now()
   // Checked before the multiplier: a free model's request cost is zero, which
   // the estimator reports as "no estimate" rather than as zero of a pool.
-  if (isFreeTariff(input.model.price)) return FREE_CATALOG_BADGE
+  if (isCurrentlyFree(input.model.price, nowMs)) return FREE_CATALOG_BADGE
   const pool = KODO_PLAN_INFO[input.plan]?.monthlyUsd ?? KODO_PLAN_INFO[DEFAULT_KODO_PLAN].monthlyUsd
-  const multiplier = estimateModelMultiplier(input.model.price, pool)
+  const multiplier = estimateModelMultiplier(input.model.price, pool, nowMs)
   if (multiplier === undefined) return undefined
   const text = formatQuotaMultiplier(multiplier)
   if (text === '') return undefined
   // Ten times the baseline is warning-grade: a handful of requests would drain a
-  // 5-hour window, and the reader should see that before picking the model.
-  return { text, tone: multiplier >= 10 ? 'warning' : 'neutral' }
+  // 5-hour window, and the reader should see that before picking the model. A
+  // tariff inside its peak window is warning-grade for the same reason: the
+  // visible multiplier is already the peak one.
+  const peakActive = input.model.price?.peakFactor !== undefined && isPeakTime(nowMs)
+  return { text, tone: multiplier >= 10 || peakActive ? 'warning' : 'neutral' }
 }

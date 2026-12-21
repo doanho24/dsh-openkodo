@@ -14,6 +14,7 @@ import {
   displayPercent,
   failoverNoticeText,
   formatDateTime,
+  formatFreeUntil,
   formatTokenCount,
   formatTokenPrice,
   monthlyLines,
@@ -79,7 +80,7 @@ import {
   type QuotaWorkloadProfile,
 } from '../quota-estimate.ts'
 import { resolveModelRequestBadge, useUtcDayClock } from './quota-badge.ts'
-import { isFreeTariff } from '../pricing.ts'
+import { discountPercentOf, isCurrentlyFree, isFreeTariff, isPeakTime, peakRates } from '../pricing.ts'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 
 export function HintMark(props: { hint: string }) {
@@ -709,7 +710,7 @@ function filterAndSortModels(input: {
     return [...filtered].sort((a, b) => (b.releaseDate ?? '').localeCompare(a.releaseDate ?? ''))
   }
   const requestsOf = (entry: KodoModel): number => {
-    const est = estimateModelQuota({ model: entry, plan })
+    const est = estimateModelQuota({ model: entry, plan, nowMs: now })
     return est?.fullRequests.rolling ?? -1
   }
   return [...filtered].sort((a, b) => requestsOf(b) - requestsOf(a))
@@ -812,20 +813,34 @@ export function ModelEditor({ models, draft, modelVisibility, t, locale, disable
     }
   }, [selectedModelId])
   const selectedBaseEstimate = useMemo(
-    () => model ? estimateModelQuota({ model, plan }) : undefined,
-    [model, plan],
+    () => model ? estimateModelQuota({ model, plan, nowMs: now }) : undefined,
+    [model, plan, now],
   )
   const visibilityDisabled = disabled || visibilitySaving
   const write = <K extends keyof OpenKodoModelLimit,>(id: string, field: K, value: OpenKodoModelLimit[K]): void => {
     const current = draft[id] === null ? { contextWindow: null, maxTokens: null, thinkingBudgets: null, defaultReasoningEffort: null } : draft[id] ?? {}
     onEdit({ ...draft, [id]: { ...current, [field]: value ?? null } })
   }
-  const badges = (entry: KodoModel) => <>
-    {entry.configurationMissing ? <Tag tone="warning">{t('configurationMissing')}</Tag> : null}
-    {entry.unavailable ? <Tag tone="warning">{t('modelUnavailableBadge')}</Tag> : null}
-    {isNewModel(entry, now) ? <span className={css.newBadge} title={t('newHint')}>{t('newBadge')}</span> : null}
-    {entry.deprecated ? <Tag tone="warning">{t('deprecatedBadge')}</Tag> : null}
-  </>
+  const badges = (entry: KodoModel) => {
+    const free = isCurrentlyFree(entry.price, now)
+    const discount = free ? undefined : discountPercentOf(entry.price)
+    const peakFactor = entry.price?.peakFactor
+    return <>
+      {peakFactor !== undefined && !free
+        ? <span className={css.modelPeakBadge} data-active={isPeakTime(now) ? 'true' : undefined}
+          title={t('pricePeakHours')}>{t('modelPeakChip', { factor: peakFactor })}</span>
+        : null}
+      {discount !== undefined
+        ? <span className={css.discountBadge} title={t('priceDiscountHint', { percent: discount })}>
+          {t('priceDiscountBadge', { percent: discount })}
+        </span>
+        : null}
+      {entry.configurationMissing ? <Tag tone="warning">{t('configurationMissing')}</Tag> : null}
+      {entry.unavailable ? <Tag tone="warning">{t('modelUnavailableBadge')}</Tag> : null}
+      {isNewModel(entry, now) ? <span className={css.newBadge} title={t('newHint')}>{t('newBadge')}</span> : null}
+      {entry.deprecated ? <Tag tone="warning">{t('deprecatedBadge')}</Tag> : null}
+    </>
+  }
   const isExtraFilter = filter === 'new' || filter === 'custom' || filter === 'deprecated'
   const extraFilterLabel = filter === 'new' ? t('filterNew')
     : filter === 'custom' ? t('filterCustom')
@@ -902,11 +917,12 @@ export function ModelEditor({ models, draft, modelVisibility, t, locale, disable
               every row control (issue #76). */}
           <div ref={listRef} className={css.modelList} role="group" aria-label={t('modelsLabel')}>
             {entries.map(entry => {
-              const requestBadge = resolveModelRequestBadge({ model: entry, plan, t, locale })
+              const requestBadge = resolveModelRequestBadge({ model: entry, plan, t, locale, nowMs: now })
               const guardrail = usage?.modelWindows?.find(window => window.model === entry.id)
                 ?? (usage?.requests?.model === entry.id ? usage.requests : undefined)
               const overridden = hasCapacityOverride(draft[modelSettingsKey(entry)])
-              const hasBadges = Boolean(entry.configurationMissing || entry.unavailable || isNewModel(entry, now) || entry.deprecated)
+              const hasBadges = Boolean(entry.configurationMissing || entry.unavailable || isNewModel(entry, now) || entry.deprecated
+                || entry.price?.peakFactor !== undefined || discountPercentOf(entry.price) !== undefined)
               const hasRowMeta = Boolean(requestBadge || guardrail || hasBadges || overridden)
               return <div key={entry.id}
                 className={entry.id === model.id ? `${css.modelRow} ${css.modelRowSelected}` : css.modelRow}>
@@ -987,11 +1003,11 @@ export function ModelEditor({ models, draft, modelVisibility, t, locale, disable
                     : <span className={css.hint}>{t('capabilitiesNone')}</span>}
                 </div>
                 {selectedBaseEstimate !== undefined
-                  ? <QuotaEstimateDetails model={model} plan={plan} t={t} locale={locale} />
+                  ? <QuotaEstimateDetails model={model} plan={plan} t={t} locale={locale} now={now} />
                   : null}
                 <div className={css.stat}>
                   <span className={css.statLabel}>{t('priceLabel')}</span>
-                  <PriceDetails price={model.price} t={t} locale={locale} />
+                  <PriceDetails price={model.price} t={t} locale={locale} now={now} />
                 </div>
               </div>
               {model.reasoningBudget ? <BudgetPresets key={model.id} model={model} limit={draft[modelSettingsKey(model)]}
@@ -1047,11 +1063,11 @@ function Modalities({ model, t }: { model: KodoModel; t: ModelTranslate }) {
  * @param locale - active client locale for number formatting.
  * @returns the rates as one line.
  */
-function priceRates(rates: KodoModelPrice, t: ModelTranslate, locale?: string): string {
+function priceRates(rates: Pick<KodoModelPrice, 'input' | 'output'> & { cacheRead?: number; cacheWrite?: number }, t: ModelTranslate, locale?: string): string {
   const parts = [`${t('priceInput')} ${formatTokenPrice(rates.input, locale)}`,
     `${t('priceOutput')} ${formatTokenPrice(rates.output, locale)}`]
-  if (rates.cacheRead > 0) parts.push(`${t('priceCacheRead')} ${formatTokenPrice(rates.cacheRead, locale)}`)
-  if (rates.cacheWrite > 0) parts.push(`${t('priceCacheWrite')} ${formatTokenPrice(rates.cacheWrite, locale)}`)
+  if (rates.cacheRead !== undefined && rates.cacheRead > 0) parts.push(`${t('priceCacheRead')} ${formatTokenPrice(rates.cacheRead, locale)}`)
+  if (rates.cacheWrite !== undefined && rates.cacheWrite > 0) parts.push(`${t('priceCacheWrite')} ${formatTokenPrice(rates.cacheWrite, locale)}`)
   return parts.join(' · ')
 }
 
@@ -1060,18 +1076,19 @@ function formatUsdCap(amount: number, locale?: string): string {
 }
 
 /** Full-capacity 5h / 7-day / monthly estimated request counts with workload & plan comparison. */
-function QuotaEstimateDetails({ model, plan, t, locale }: {
+function QuotaEstimateDetails({ model, plan, t, locale, now }: {
   model: KodoModel
   plan: KodoPlan
   t: ModelTranslate
   locale?: string
+  now: number
 }) {
   const [workload, setWorkload] = useState<QuotaWorkloadProfile>('coding')
   const [previewPlan, setPreviewPlan] = useState<KodoPlan | null>(null)
   const effectivePlan = previewPlan ?? plan
   const estimate = useMemo(
-    () => estimateModelQuota({ model, plan: effectivePlan, profile: workload }),
-    [model, effectivePlan, workload],
+    () => estimateModelQuota({ model, plan: effectivePlan, profile: workload, nowMs: now }),
+    [model, effectivePlan, workload, now],
   )
   if (!estimate) return null
   const windows = [
@@ -1131,18 +1148,54 @@ function QuotaEstimateDetails({ model, plan, t, locale }: {
   </div>
 }
 
-/** The parameter card's tariff block: base rates, context tiers and the peak-window note. */
-function PriceDetails({ price, t, locale }: { price: KodoModelPrice | undefined; t: ModelTranslate; locale?: string }) {
+/**
+ * The parameter card's tariff block: current rates, context tiers, the peak
+ * rates beside the standard ones, and any limited-time free or discount state.
+ */
+function PriceDetails({ price, t, locale, now }: {
+  price: KodoModelPrice | undefined
+  t: ModelTranslate
+  locale?: string
+  now: number
+}) {
   if (price === undefined) return <span className={css.priceNote}>{t('priceUnpublished')}</span>
   // A free model publishes 0 for both rates: "$0 · $0" reads like a missing
   // figure, so the block states the fact in words instead.
   if (isFreeTariff(price)) return <span className={css.priceLine}>{t('priceFree')}</span>
+  // A limited-time free window keeps the regular tariff published underneath;
+  // show that it is free right now and what it will cost once the window ends.
+  if (isCurrentlyFree(price, now)) {
+    const until = price.freeUntil !== undefined && Number.isFinite(Date.parse(price.freeUntil))
+      ? formatFreeUntil(price.freeUntil, locale) : price.freeUntil ?? ''
+    return <>
+      <span className={css.priceFreeActive}>{t('priceFreeUntil', { date: until })}</span>
+      <span className={css.priceNote}>{t('priceRegularRates', { rates: priceRates(price, t, locale) })}</span>
+    </>
+  }
+  const peak = peakRates(price)
+  const discount = discountPercentOf(price)
+  const list = price.list
   return <>
     <span className={css.priceLine}>{priceRates(price, t, locale)}</span>
+    {discount !== undefined || list !== undefined ? <span className={css.priceDiscountRow}>
+      {discount !== undefined
+        ? <span className={css.priceDiscountBadge} title={t('priceDiscountHint', { percent: discount })}>
+          {t('priceDiscountBadge', { percent: discount })}
+        </span>
+        : null}
+      {list !== undefined
+        ? <span className={css.priceListStruck}>{t('priceListBefore', { rates: priceRates(list, t, locale) })}</span>
+        : null}
+    </span> : null}
     {(price.tiers ?? []).map(tier => <span key={tier.inputTokensAbove} className={css.priceTier}>
       {t('priceTier', { context: formatTokenCount(tier.inputTokensAbove, locale), rates: priceRates(tier, t, locale) })}
     </span>)}
-    {price.peakFactor !== undefined ? <span className={css.priceNote}>{t('priceMultiplier')}</span> : null}
+    {peak !== undefined
+      ? <>
+        <span className={css.pricePeak}>{t('pricePeakRates', { factor: price.peakFactor!, rates: priceRates(peak, t, locale) })}</span>
+        <span className={css.priceNote}>{t('pricePeakHours')}</span>
+      </>
+      : null}
   </>
 }
 

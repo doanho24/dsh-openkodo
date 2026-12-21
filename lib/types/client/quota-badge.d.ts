@@ -6,7 +6,7 @@ export interface ModelRequestBadge {
     readonly text: string;
     readonly title: string;
     readonly ariaLabel: string;
-    readonly tone: 'neutral' | 'warning' | 'free';
+    readonly tone: 'neutral' | 'warning' | 'free' | 'peak';
 }
 /**
  * Build the compact list badge and its descriptive tooltip for one model.
@@ -23,10 +23,13 @@ export declare function resolveModelRequestBadge(input: {
     plan: KodoPlan;
     t: BadgeTranslate;
     locale?: string;
+    /** Clock deciding the active peak window and limited-time free status. */
+    nowMs?: number;
 }): ModelRequestBadge | undefined;
 /**
- * Subscribe to a clock that ticks at the next UTC midnight (the boundary the
- * seven-day NEW badge uses) and whenever the document regains visibility.
+ * Subscribe to a clock that ticks at each UTC hour boundary — covering UTC
+ * midnight for the seven-day NEW badge and the 01:00/04:00/06:00/10:00 peak
+ * transitions — and whenever the document regains visibility.
  * @returns the current time in milliseconds.
  */
 export declare function useUtcDayClock(): number;

@@ -313,6 +313,18 @@ export interface KodoModelPrice {
     tiers?: readonly KodoModelPriceTier[];
     /** Peak-window multiplier relative to the standard rates (DeepSeek peak hours), when published. */
     peakFactor?: number;
+    /** List rates before a promotional discount, when the catalog publishes one. */
+    list?: KodoModelListPrice;
+    /** Promotional discount percentage applied to the list rates, when positive. */
+    discountPercent?: number;
+    /** ISO-8601 instant until which the gateway serves this model at no charge. */
+    freeUntil?: string;
+}
+/** Pre-discount standard rates; the gateway publishes no cache-write list rate. */
+export interface KodoModelListPrice {
+    input: number;
+    output: number;
+    cacheRead?: number;
 }
 /** One context-tier tariff; `inputTokensAbove` is the last context still on the previous tier. */
 export interface KodoModelPriceTier {

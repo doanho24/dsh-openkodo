@@ -25,7 +25,7 @@ import {
   type KodoPlan,
 } from '../contracts.ts'
 import { STANDARD_REQUEST_TOKENS, estimateRequestCostUsd } from '../quota-estimate.ts'
-import { isFreeTariff } from '../pricing.ts'
+import { isCurrentlyFree } from '../pricing.ts'
 
 /** One model the plan can allocate to. */
 export interface PlanModel {
@@ -164,6 +164,8 @@ export function buildMonthPlan(input: {
    * cap is a default, not a promise: a promotional account can be granted more.
    */
   windowCaps?: { fiveHourUsd?: number; weeklyUsd?: number }
+  /** Clock deciding whether a limited-time free window is still active. */
+  nowMs?: number
 }): MonthPlan {
   const tier = KODO_PLAN_INFO[input.plan ?? 'go']
   // An unusable figure is no figure: planning with NaN would state NaN% and
@@ -189,8 +191,8 @@ export function buildMonthPlan(input: {
     seen.add(model.id)
     // A model the gateway serves at no charge has no per-request cost to
     // estimate; it still gets a row, because the tier does include it.
-    const free = isFreeTariff(model.price)
-    const requestUsd = free ? undefined : estimateRequestCostUsd(model.price, STANDARD_REQUEST_TOKENS)
+    const free = isCurrentlyFree(model.price, input.nowMs)
+    const requestUsd = free ? undefined : estimateRequestCostUsd(model.price, STANDARD_REQUEST_TOKENS, input.nowMs)
     const pinnedUsd = attributed.get(model.id) ?? 0
     const capUsd = tierCaps?.[model.id]
     // The public catalog names the tiers that include a model, and that answer

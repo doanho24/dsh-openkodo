@@ -462,6 +462,19 @@ export declare const en: {
     aboutEntryValue: string;
     modelUnavailableBadge: string;
     modelUnavailableHint: string;
+    priceFreeUntil: string;
+    priceRegularRates: string;
+    pricePeakRates: string;
+    pricePeakHours: string;
+    priceDiscountBadge: string;
+    priceDiscountHint: string;
+    priceListBefore: string;
+    modelBadgeFreeUntil: string;
+    modelFreeUntilAria: string;
+    modelBadgeDiscount: string;
+    modelMultiplierPeakActiveNote: string;
+    modelMultiplierPeakScheduleNote: string;
+    modelPeakChip: string;
 };
 /** Chinese copy; the key set mirrors {@link en}. */
 export declare const zh: typeof en;
@@ -532,6 +545,15 @@ export declare function useHostScheme(): KodoThemeScheme;
 export declare function useKodoThemeTokens(): KodoThemeTokens;
 /** A published rate in USD per million tokens, with only the digits the rate needs. */
 export declare function formatTokenPrice(rate: number, locale?: string): string;
+/**
+ * A published `free_until` instant as a calendar date. The catalog states the
+ * cutoff in UTC, so the date is formatted in UTC too rather than shifting a
+ * midnight cutoff into the previous day in western timezones.
+ * @param iso - ISO-8601 instant published by the catalog.
+ * @param locale - active UI locale, when known.
+ * @returns the calendar date, or the raw value when it cannot be parsed.
+ */
+export declare function formatFreeUntil(iso: string, locale?: string): string;
 /** Copy lookup used by the shared presentation helpers. */
 export type CopyTranslate = (key: keyof typeof en, params?: Record<string, unknown>) => string;
 /** A credit amount in US dollars, rounded to cents. */

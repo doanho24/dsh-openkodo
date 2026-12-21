@@ -464,6 +464,19 @@ export const en = {
   aboutEntryValue: 'Shown in the sidebar, under Plugins',
   modelUnavailableBadge: 'Not serving',
   modelUnavailableHint: 'The gateway advertises this model but returned HTTP {status}: {reason} It usually means the upstream provider is not switched on yet; pick another model until it is.',
+  priceFreeUntil: 'Free until {date} — no per-token charge until then.',
+  priceRegularRates: 'Regular rates: {rates}',
+  pricePeakRates: 'Peak rates ({factor}×): {rates}',
+  pricePeakHours: 'Peak: Mon–Fri 01:00–04:00 and 06:00–10:00 UTC; off-peak at all other times, including weekends.',
+  priceDiscountBadge: '−{percent}%',
+  priceDiscountHint: '{percent}% off list price',
+  priceListBefore: 'List price: {rates}',
+  modelBadgeFreeUntil: 'Free until {date}.',
+  modelFreeUntilAria: 'Free until {date}: this model charges no credits until then, and only the plan request budget applies.',
+  modelBadgeDiscount: '{percent}% off list price.',
+  modelMultiplierPeakActiveNote: 'Peak hours active ({factor}×): off-peak {offPeak} · peak {peak}',
+  modelMultiplierPeakScheduleNote: 'Off-peak {offPeak} · Peak {peak} ({factor}× during peak hours)',
+  modelPeakChip: 'Peak {factor}×',
 }
 
 /** Chinese copy; the key set mirrors {@link en}. */
@@ -927,6 +940,19 @@ export const zh: typeof en = {
   aboutEntryValue: 'Shown in the sidebar, under Plugins',
   modelUnavailableBadge: '暂不可用',
   modelUnavailableHint: '网关列出了该模型，但实际返回 HTTP {status}：{reason}这通常表示上游提供方尚未启用，请先选用其他模型。',
+  priceFreeUntil: '免费至 {date} — 在此期间不按 token 收费。',
+  priceRegularRates: '常规价格：{rates}',
+  pricePeakRates: '高峰价格（{factor}×）：{rates}',
+  pricePeakHours: '高峰时段：周一至周五 01:00–04:00 与 06:00–10:00（UTC）；其余时间和周末按平时价计费。',
+  priceDiscountBadge: '−{percent}%',
+  priceDiscountHint: '较原价减 {percent}%',
+  priceListBefore: '原价：{rates}',
+  modelBadgeFreeUntil: '免费至 {date}。',
+  modelFreeUntilAria: '免费至 {date}：在此期间该模型不扣积分，只受套餐请求数上限约束。',
+  modelBadgeDiscount: '原价减 {percent}%。',
+  modelMultiplierPeakActiveNote: '当前为高峰时段（{factor}×）：平时 {offPeak} · 高峰 {peak}',
+  modelMultiplierPeakScheduleNote: '平时 {offPeak} · 高峰 {peak}（高峰时段 {factor}×）',
+  modelPeakChip: '高峰 {factor}×',
 }
 
 /** JA copy; the key set mirrors {@link en}. */
@@ -1390,6 +1416,19 @@ export const ja: typeof en = {
   aboutEntryValue: 'プラグインの下でサイドバーに表示',
   modelUnavailableBadge: '未提供',
   modelUnavailableHint: 'ゲートウェイはこのモデルを宣伝していますが、HTTP {status}: {reason} を返しました。通常は上流プロバイダーがまだ有効になっていないことを意味します。有効になるまで別のモデルを選んでください。',
+  priceFreeUntil: '{date} まで無料 — それまでトークン課金はありません。',
+  priceRegularRates: '通常料金: {rates}',
+  pricePeakRates: 'ピーク料金 ({factor}×): {rates}',
+  pricePeakHours: 'ピーク: 月〜金 01:00–04:00 および 06:00–10:00（UTC）。それ以外の時間と週末はオフピーク料金です。',
+  priceDiscountBadge: '−{percent}%',
+  priceDiscountHint: '定価から {percent}% オフ',
+  priceListBefore: '定価: {rates}',
+  modelBadgeFreeUntil: '{date} まで無料。',
+  modelFreeUntilAria: '{date} まで無料: それまでクレジットは消費されず、プランのリクエスト上限のみが適用されます。',
+  modelBadgeDiscount: '定価から {percent}% オフ。',
+  modelMultiplierPeakActiveNote: '現在ピーク時間帯（{factor}×）: オフピーク {offPeak} · ピーク {peak}',
+  modelMultiplierPeakScheduleNote: 'オフピーク {offPeak} · ピーク {peak}（ピーク時間帯は {factor}×）',
+  modelPeakChip: 'ピーク {factor}×',
 }
 
 /** DE copy; the key set mirrors {@link en}. */
@@ -1853,6 +1892,19 @@ export const de: typeof en = {
   aboutEntryValue: 'In der Sidebar unter Plugins sichtbar',
   modelUnavailableBadge: 'Nicht bedient',
   modelUnavailableHint: 'Das Gateway bewirbt dieses Modell, gab aber HTTP {status} zurück: {reason} Meist ist der Upstream-Anbieter noch nicht freigeschaltet; bis dahin ein anderes Modell wählen.',
+  priceFreeUntil: 'Kostenlos bis {date} — bis dahin keine Kosten pro Token.',
+  priceRegularRates: 'Reguläre Preise: {rates}',
+  pricePeakRates: 'Peak-Preise ({factor}×): {rates}',
+  pricePeakHours: 'Peak: Mo–Fr 01:00–04:00 und 06:00–10:00 UTC; außerhalb dieser Zeiten und am Wochenende gilt der Off-Peak-Preis.',
+  priceDiscountBadge: '−{percent}%',
+  priceDiscountHint: '{percent}% Rabatt auf den Listenpreis',
+  priceListBefore: 'Listenpreis: {rates}',
+  modelBadgeFreeUntil: 'Kostenlos bis {date}.',
+  modelFreeUntilAria: 'Kostenlos bis {date}: dieses Modell verbraucht bis dahin keine Credits; nur das Anfragekontingent des Tarifs gilt.',
+  modelBadgeDiscount: '{percent}% Rabatt auf den Listenpreis.',
+  modelMultiplierPeakActiveNote: 'Peak-Zeiten aktiv ({factor}×): Off-Peak {offPeak} · Peak {peak}',
+  modelMultiplierPeakScheduleNote: 'Off-Peak {offPeak} · Peak {peak} ({factor}× während der Peak-Zeiten)',
+  modelPeakChip: 'Peak {factor}×',
 }
 
 /** FR copy; the key set mirrors {@link en}. */
@@ -2315,7 +2367,20 @@ export const fr: typeof en = {
   aboutLastRefresh: 'Dernière actualisation',
   aboutEntryValue: 'Affichée dans la barre latérale, sous Plugins',
   modelUnavailableBadge: 'Non servi',
-  modelUnavailableHint: 'La passerelle annonce ce modèle mais a renvoyé HTTP {status} : {reason} Cela signifie généralement que le fournisseur amont n’est pas encore activé ; choisir un autre modèle en attendant.',
+  modelUnavailableHint: 'La passerelle annonce ce modèle mais a renvoyé HTTP {status} : {reason} Cela signifie généralement que le fournisseur amont n’est pas encore activé ; choisir un autre modèle en attendant.',
+  priceFreeUntil: 'Gratuit jusqu’au {date} — aucun frais par token jusque-là.',
+  priceRegularRates: 'Tarifs habituels : {rates}',
+  pricePeakRates: 'Tarifs de pointe ({factor}×) : {rates}',
+  pricePeakHours: 'Pointe : lun–ven 01:00–04:00 et 06:00–10:00 UTC ; heures creuses le reste du temps et le week-end.',
+  priceDiscountBadge: '−{percent}%',
+  priceDiscountHint: '{percent}% de réduction sur le tarif catalogue',
+  priceListBefore: 'Tarif catalogue : {rates}',
+  modelBadgeFreeUntil: 'Gratuit jusqu’au {date}.',
+  modelFreeUntilAria: 'Gratuit jusqu’au {date} : ce modèle ne consomme aucun crédit jusque-là ; seul le quota de requêtes du forfait s’applique.',
+  modelBadgeDiscount: '{percent}% de réduction sur le tarif catalogue.',
+  modelMultiplierPeakActiveNote: 'Heures de pointe actives ({factor}×) : heures creuses {offPeak} · pointe {peak}',
+  modelMultiplierPeakScheduleNote: 'Heures creuses {offPeak} · pointe {peak} ({factor}× pendant les heures de pointe)',
+  modelPeakChip: 'Pointe {factor}×',
 }
 
 /** ES copy; the key set mirrors {@link en}. */
@@ -2779,6 +2844,19 @@ export const es: typeof en = {
   aboutEntryValue: 'Se muestra en la barra lateral, en Plugins',
   modelUnavailableBadge: 'Sin servicio',
   modelUnavailableHint: 'La pasarela anuncia este modelo pero devolvió HTTP {status}: {reason} Normalmente significa que el proveedor de origen aún no está activado; elige otro modelo hasta que lo esté.',
+  priceFreeUntil: 'Gratis hasta el {date} — sin coste por token hasta entonces.',
+  priceRegularRates: 'Tarifas normales: {rates}',
+  pricePeakRates: 'Tarifas punta ({factor}×): {rates}',
+  pricePeakHours: 'Punta: lun–vie 01:00–04:00 y 06:00–10:00 UTC; el resto del tiempo y los fines de semana rige la tarifa valle.',
+  priceDiscountBadge: '−{percent}%',
+  priceDiscountHint: '{percent}% de descuento sobre la tarifa de lista',
+  priceListBefore: 'Tarifa de lista: {rates}',
+  modelBadgeFreeUntil: 'Gratis hasta el {date}.',
+  modelFreeUntilAria: 'Gratis hasta el {date}: este modelo no consume créditos hasta entonces; solo se aplica el límite de solicitudes del plan.',
+  modelBadgeDiscount: '{percent}% de descuento sobre la tarifa de lista.',
+  modelMultiplierPeakActiveNote: 'Horas punta activas ({factor}×): valle {offPeak} · punta {peak}',
+  modelMultiplierPeakScheduleNote: 'Valle {offPeak} · punta {peak} ({factor}× en horas punta)',
+  modelPeakChip: 'Punta {factor}×',
 }
 
 /** Every copy key this page's dictionaries must supply. */
@@ -2965,6 +3043,24 @@ export function formatTokenPrice(rate: number, locale?: string): string {
     priceFormatters.set(locale ?? '', formatter)
   }
   return formatter.format(rate)
+}
+
+/**
+ * A published `free_until` instant as a calendar date. The catalog states the
+ * cutoff in UTC, so the date is formatted in UTC too rather than shifting a
+ * midnight cutoff into the previous day in western timezones.
+ * @param iso - ISO-8601 instant published by the catalog.
+ * @param locale - active UI locale, when known.
+ * @returns the calendar date, or the raw value when it cannot be parsed.
+ */
+export function formatFreeUntil(iso: string, locale?: string): string {
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms)) return iso
+  try {
+    return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(ms)
+  } catch {
+    return iso
+  }
 }
 
 /** Copy lookup used by the shared presentation helpers. */

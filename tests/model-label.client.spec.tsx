@@ -178,6 +178,15 @@ describe('other providers', () => {
 })
 
 describe('badge resolution', () => {
+  /** Monday 00:00 UTC, outside OpenKodo's DeepSeek peak windows. */
+  const offPeak = Date.UTC(2026, 11, 21, 0, 0)
+  /** Monday 02:00 UTC, inside the 01:00–04:00 UTC peak window. */
+  const peak = Date.UTC(2026, 11, 21, 2, 0)
+  const flash: KodoModel = {
+    id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214',
+    price: { input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0, peakFactor: 2 },
+  }
+
   it('prices one standard request against the tier 5-hour cap', () => {
     const badge = resolveModelRequestBadge({ model: priced, plan: 'go', t, locale: 'en-US' })
     expect(badge).toBeDefined()
@@ -198,6 +207,38 @@ describe('badge resolution', () => {
 
   it('says nothing without a usable tariff', () => {
     expect(resolveModelRequestBadge({ model: unpriced, plan: 'pro', t })).toBeUndefined()
+  })
+
+  it('lists off-peak and peak multipliers in the tooltip and turns to the peak tone inside peak hours', () => {
+    const off = resolveModelRequestBadge({ model: flash, plan: 'go', t, locale: 'en-US', nowMs: offPeak })!
+    const on = resolveModelRequestBadge({ model: flash, plan: 'go', t, locale: 'en-US', nowMs: peak })!
+    expect(off.tone).toBe('neutral')
+    expect(off.title).toMatch(/Off-peak [\d.]+× · Peak [\d.]+× \(2× during peak hours\)/)
+    expect(on.tone).toBe('peak')
+    expect(on.title).toContain('Peak hours active (2×): off-peak')
+    expect(Number.parseFloat(on.text)).toBeCloseTo(Number.parseFloat(off.text) * 2, 1)
+    expect(on.ariaLabel).toContain(on.text)
+  })
+
+  it('names a free-until model Free and states the cutoff in the tooltip and accessible name', () => {
+    const limited: KodoModel = { id: 'subq-savant-1.4', price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0, freeUntil: '2027-12-31T00:00:00Z' } }
+    const badge = resolveModelRequestBadge({ model: limited, plan: 'go', t, locale: 'en-US', nowMs: offPeak })!
+    expect(badge).toMatchObject({ text: 'Free', tone: 'free' })
+    expect(badge.title).toContain('Free until Dec 31, 2027.')
+    expect(badge.ariaLabel).toContain('Free until Dec 31, 2027')
+    const later = resolveModelRequestBadge({ model: limited, plan: 'go', t, locale: 'en-US', nowMs: Date.parse('2028-01-01T00:00:00Z') })!
+    expect(later.text).toMatch(/×$/)
+    expect(later.tone).toBe('neutral')
+  })
+
+  it('notes a promotional discount beside the discounted multiplier', () => {
+    const discounted: KodoModel = {
+      id: 'muse-ember-1.1', price: { input: 0.056, output: 0.28, cacheRead: 0.0016, cacheWrite: 0, discountPercent: 20,
+        list: { input: 0.07, output: 0.35, cacheRead: 0.002 } },
+    }
+    const badge = resolveModelRequestBadge({ model: discounted, plan: 'go', t, locale: 'en-US', nowMs: peak })!
+    expect(badge.text).toMatch(/×$/)
+    expect(badge.title).toContain('20% off list price.')
   })
 })
 

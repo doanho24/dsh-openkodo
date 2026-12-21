@@ -420,6 +420,23 @@ describe('rows the tier cannot spend on', () => {
     expect(totalShare(plan.rows, {}, plan.poolUsd)).toBe(0)
   })
 
+  it('treats a published free-until window as free while it is open, then plans its regular rates', () => {
+    const price: KodoModelPrice = { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0, freeUntil: '2027-12-31T00:00:00Z' }
+    const input = {
+      models: [{ id: 'subq-savant-1.4', name: 'SubQ Savant 1.4', price, planCodes: ['lite', 'go', 'pro', 'max'] }],
+      plan: 'go' as const,
+      allowances: goAllowances,
+    }
+    const open = buildMonthPlan({ ...input, nowMs: Date.UTC(2026, 11, 21) })
+    expect(open.rows.find(entry => entry.id === 'subq-savant-1.4')?.free).toBe(true)
+    // After the cutoff the regular tariff returns; without enforced caps the
+    // formerly free row is planned like any other paid model.
+    const closed = buildMonthPlan({ models: input.models, plan: input.plan, nowMs: Date.parse('2028-01-01T00:00:00Z') })
+    const row = closed.rows.find(entry => entry.id === 'subq-savant-1.4')!
+    expect(row.free).toBeUndefined()
+    expect(row.excluded).toBeUndefined()
+  })
+
   it('hides a model whose own tier list leaves this tier out', () => {
     // The catalog is explicit here, so it outranks a cap the tier happens to
     // publish: a Max-only model is not part of the Go plan.

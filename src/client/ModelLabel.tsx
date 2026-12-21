@@ -12,6 +12,7 @@ import { themeStyle, useKodoThemeTokens } from './presentation.ts'
 import {
   resolveActiveKodoPlan,
   resolveModelRequestBadge,
+  useUtcDayClock,
   type BadgeTranslate,
 } from './quota-badge.ts'
 
@@ -100,6 +101,7 @@ function CatalogLabel({ model, placement, locale }: {
  * plain name.
  */
 export function ModelLabel({ provider, model, placement, settings, catalog, t, getLocale }: ModelLabelProps) {
+  const now = useUtcDayClock()
   const readSettings = useCallback(() => settings?.getSnapshot(), [settings])
   const subscribeSettings = useCallback(
     (listener: () => void) => settings?.subscribe(listener) ?? (() => {}),
@@ -149,6 +151,7 @@ export function ModelLabel({ provider, model, placement, settings, catalog, t, g
     plan: resolveActiveKodoPlan(settingsValue ?? {}),
     t,
     locale: getLocale?.(),
+    nowMs: now,
   })
   if (!badge) return <>{model.name}</>
 

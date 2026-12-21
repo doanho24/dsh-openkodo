@@ -72,7 +72,7 @@ describe('release body', () => {
     // checkout with no tags fetched. Assert it unconditionally: a missing
     // link here is a generator regression, not a clone artifact.
     expect(body.trim().split('\n').at(-1))
-      .toBe('Full Changelog: https://github.com/miluli-web/dsh-openkodo/compare/v0.5.2...v0.6.0')
+      .toBe('Full Changelog: https://github.com/doanho24/dsh-openkodo/compare/v0.5.2...v0.6.0')
   })
 
   it('folds an indented continuation into its own bullet', () => {
@@ -93,7 +93,7 @@ describe('release body', () => {
         expect(last === undefined ? '' : last).toMatch(/^[-*] /)
       } else {
         expect(last).toBe(
-          `Full Changelog: https://github.com/miluli-web/dsh-openkodo/compare/v${previous}...v${version}`,
+          `Full Changelog: https://github.com/doanho24/dsh-openkodo/compare/v${previous}...v${version}`,
         )
       }
     }

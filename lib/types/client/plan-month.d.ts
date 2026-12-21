@@ -127,6 +127,8 @@ export declare function buildMonthPlan(input: {
         fiveHourUsd?: number;
         weeklyUsd?: number;
     };
+    /** Clock deciding whether a limited-time free window is still active. */
+    nowMs?: number;
 }): MonthPlan;
 /**
  * The share of the shared pool one model's spend consumes.

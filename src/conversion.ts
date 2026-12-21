@@ -824,6 +824,9 @@ function classifyPiAiError(message: string): string {
   // and type, leaving only this retryable message; keep it eligible for the
   // harness retry policy instead of treating it as a permanent PI_AI_ERROR.
   if (/the model could not complete this request/i.test(message)) return 'SERVER'
+  // OpenKodo can answer with a transient capacity message when a model is
+  // temporarily unavailable; retry through the harness instead of failing fast.
+  if (/model is unavailable right now|unavailable right now\. please retry/i.test(message)) return 'SERVER'
   if (/\btime(?:d)?\s*out\b|timeout/i.test(message)) return 'TIMEOUT'
   // A stream truncated before the provider's terminal event: each pi-ai provider
   // throws its own wording when the wire closes mid-response without a terminal

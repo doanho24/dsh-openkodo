@@ -537,6 +537,18 @@ describe('requests and deadlines', () => {
       await adapter.dispose()
     })
 
+    it('classifies a temporary unavailable model message as a retryable server failure', async () => {
+      const gateway = await mockGateway()
+      gateway.setListings(fullLiveListing())
+      gateway.pushCompletions({ events: ['{"error":{"code":"model_error","message":"This model is unavailable right now. Please retry in a moment or switch models.","type":"server_error"}}'] })
+      const adapter = await adapterFor(gateway.baseURL)
+
+      const failure = errorFailure(await drain(adapter.stream(requestOf())))
+
+      expect(failure).toMatchObject({ code: 'SERVER' })
+      await adapter.dispose()
+    })
+
     it.each([
       { status: 401, body: '{"error":{"message":"Invalid API key","type":"authentication_error"}}', code: 'AUTH' },
       { status: 402, body: '{"error":{"message":"Out of credits","code":"insufficient_credits"}}', code: 'QUOTA' },

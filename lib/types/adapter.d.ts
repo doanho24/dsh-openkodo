@@ -9,8 +9,9 @@ import { ProxyTransport } from './transport.ts';
 import { type RequestCreditMicros } from './credits.ts';
 import { OpenKodoCatalog } from './catalog.ts';
 /**
- * Cap large models at 64k unless the caller or settings specify an allowance.
- * Per-model settings continue to cap explicit caller values.
+ * Use the model's catalog output capacity unless the caller or settings
+ * specify an allowance. Per-model settings continue to cap explicit caller
+ * values.
  */
 export declare function requestMaxTokens(model: {
     id: string;

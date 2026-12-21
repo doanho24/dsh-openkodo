@@ -170,7 +170,7 @@ describe('requests and deadlines', () => {
     })
 
     it.each([
-      { maxTokens: undefined, expected: 65_536, guidance: 'Compact the context (/compact)' },
+      { maxTokens: undefined, expected: 384_000, guidance: 'Compact the context (/compact)' },
       { maxTokens: 512, expected: 512, guidance: 'Increase this model\'s "max output"' },
     ])('reports empty length completions with guidance for the $expected-token allowance', async ({ maxTokens, expected, guidance }) => {
       const gateway = await mockGateway()
@@ -226,7 +226,7 @@ describe('requests and deadlines', () => {
         ? { status, body: '{"model":"deepseek-v4.1-flash"}' }
         : { events: textEvents })
       const adapter = new OpenKodoAdapter({
-        config: () => configOf(gateway.baseURL, { modelLimits: { 'deepseek-v4.1-flash': { contextWindow } } }),
+        config: () => configOf(gateway.baseURL, { modelLimits: { 'deepseek-v4.1-flash': { contextWindow, maxTokens: 65_536 } } }),
         resolveApiKey: async () => 'test-key',
       })
       try {
@@ -265,7 +265,7 @@ describe('requests and deadlines', () => {
         ] })
         gateway.pushCompletions({ events: textEvents })
         const adapter = new OpenKodoAdapter({
-          config: () => configOf(gateway.baseURL, { modelLimits: { 'deepseek-v4.1-flash': { contextWindow: 131_072 } } }),
+          config: () => configOf(gateway.baseURL, { modelLimits: { 'deepseek-v4.1-flash': { contextWindow: 131_072, maxTokens: 65_536 } } }),
           resolveApiKey: async () => 'test-key',
         })
         const user = (text: string) => createUserMessage({
@@ -1279,7 +1279,7 @@ describe('deadline configuration', () => {
 
 describe('host and wire capacity alignment', () => {
   it.each([
-    { configured: undefined, requested: undefined, expected: 65_536 },
+    { configured: undefined, requested: undefined, expected: 384_000 },
     { configured: 131_072, requested: undefined, expected: 131_072 },
     { configured: undefined, requested: 98_304, expected: 98_304 },
     { configured: 32_768, requested: 98_304, expected: 32_768 },
@@ -1295,7 +1295,7 @@ describe('host and wire capacity alignment', () => {
     ctx.llm.registerAdapter([PROVIDER_ID], adapter)
     try {
       const info = await adapter.resolveModel(PROVIDER_ID, model)
-      expect(info.defaultMaxTokens).toBe(configured ?? 65_536)
+      expect(info.defaultMaxTokens).toBe(configured ?? 384_000)
       const prepared = await ctx.llm.prepareCall({ provider: PROVIDER_ID, model,
         ...requested === undefined ? {} : { maxTokens: requested } })
       expect(prepared.config.maxTokens).toBe(requested ?? info.defaultMaxTokens)
@@ -1304,7 +1304,7 @@ describe('host and wire capacity alignment', () => {
     } finally { await ctx.fiber.dispose(); await adapter.dispose() }
   })
 
-  it('bounds the default allowance by a smaller declared output capacity without changing the catalog', async () => {
+  it('uses a smaller declared output capacity as the default allowance without changing the catalog', async () => {
     const model = 'deepseek-v4.1-flash'
     const gateway = await mockGateway({
       models: { status: 200, body: descriptorDocument({ [model]: descriptorRow({ id: model, max_output_tokens: 8192, max_completion_tokens: 8192 }) }) },
@@ -1314,15 +1314,19 @@ describe('host and wire capacity alignment', () => {
     const config = configOf(gateway.baseURL)
     const adapter = new OpenKodoAdapter({ config: () => config, resolveApiKey: async () => 'test-key' })
     try {
-      expect((await adapter.resolveModel(PROVIDER_ID, model)).defaultMaxTokens).toBeUndefined()
+      expect((await adapter.resolveModel(PROVIDER_ID, model)).defaultMaxTokens).toBe(8192)
       for await (const chunk of adapter.stream({ provider: PROVIDER_ID, model, messages: [] })) void chunk
       expect(gateway.bodies[0]).toMatchObject({ max_tokens: 8192 })
       expect(await discoverCatalogModels(adapter.catalogOf(config))).toContainEqual(expect.objectContaining({ id: model, maxTokens: 8192 }))
     } finally { await adapter.dispose() }
   })
 
-  it.each(['deepseek-v4-pro', 'deepseek-v4.1-flash', 'kimi-k3', 'future-model'])(
-    'caps large model defaults uniformly and preserves explicit caller allowances: %s', async model => {
+  it.each([
+    ['deepseek-v4-pro', 384_000],
+    ['deepseek-v4.1-flash', 384_000],
+    ['kimi-k3', 131_072],
+    ['future-model', 131_072],
+  ])('uses the catalog output capacity as the default allowance for %s', async (model, expected) => {
     const gateway = await mockGateway()
     gateway.setListings([model])
     gateway.pushCompletions({ events: textEvents })
@@ -1332,11 +1336,11 @@ describe('host and wire capacity alignment', () => {
     await ctx.plugin(LlmRuntime)
     ctx.llm.registerAdapter([PROVIDER_ID], adapter)
     try {
-      expect((await adapter.resolveModel(PROVIDER_ID, model)).defaultMaxTokens).toBe(65536)
+      expect((await adapter.resolveModel(PROVIDER_ID, model)).defaultMaxTokens).toBe(expected)
       const prepared = await ctx.llm.prepareCall({ provider: PROVIDER_ID, model })
-      expect(prepared.config.maxTokens).toBe(65536)
+      expect(prepared.config.maxTokens).toBe(expected)
       for await (const chunk of prepared.stream({ provider: PROVIDER_ID, model, messages: [], ...prepared.config })) void chunk
-      expect(gateway.bodies[0]).toMatchObject({ max_tokens: 65_536 })
+      expect(gateway.bodies[0]).toMatchObject({ max_tokens: expected })
       for await (const chunk of adapter.stream({ provider: PROVIDER_ID, model, messages: [], maxTokens: 196_608 })) void chunk
       expect(gateway.bodies[1]).toMatchObject({ max_tokens: 196_608 })
     } finally { await ctx.fiber.dispose(); await adapter.dispose() }
@@ -1364,8 +1368,7 @@ describe('host and wire capacity alignment', () => {
     const adapter = new OpenKodoAdapter({ config: () => configOf(gateway.baseURL), resolveApiKey: async () => 'test-key' })
     try {
       const prepared = await adapter.prepareCall(PROVIDER_ID, model)
-      // The declared output cap is below the route default, so no cap is materialized.
-      expect(prepared.model.defaultMaxTokens).toBeUndefined()
+      expect(prepared.model.defaultMaxTokens).toBe(32_000)
       for await (const chunk of prepared.stream({ provider: PROVIDER_ID, model, messages: [],
         ...effort === undefined ? {} : { reasoningEffort: ReasoningEffortId(effort) },
       })) void chunk

@@ -66,8 +66,6 @@ import {
   gatewayKeyRejectionTtlMs,
 } from './accounts.ts'
 
-const DEFAULT_MAX_TOKENS = 65_536
-
 /**
  * Bound for the per-reference rejection map. Only account references are ever
  * attempted (the roster is capped at MAX_ACCOUNTS), so this cap is defensive:
@@ -90,8 +88,9 @@ function observe(observer: (() => void) | undefined): void {
 }
 
 /**
- * Cap large models at 64k unless the caller or settings specify an allowance.
- * Per-model settings continue to cap explicit caller values.
+ * Use the model's catalog output capacity unless the caller or settings
+ * specify an allowance. Per-model settings continue to cap explicit caller
+ * values.
  */
 export function requestMaxTokens(
   model: { id: string; maxTokens: number },
@@ -100,7 +99,7 @@ export function requestMaxTokens(
 ): number | undefined {
   const configured = limits[modelSettingsKey(model)]?.maxTokens ?? undefined
   const allowance = configured === undefined ? requested : Math.min(requested ?? configured, configured)
-  return allowance ?? (model.maxTokens > DEFAULT_MAX_TOKENS ? DEFAULT_MAX_TOKENS : undefined)
+  return allowance ?? model.maxTokens
 }
 
 /**

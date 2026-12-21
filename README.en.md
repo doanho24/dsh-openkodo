@@ -200,7 +200,7 @@ The fields below are the plugin's configuration (the `config` of a profile patch
 | `streamIdleTimeoutMs` | `300000` | Largest idle gap allowed between stream events |
 | `requestPreparationTimeoutMs` | `60000` | Bound on discovery and on each attempt's credential/image preparation |
 | `requestTimeoutMs` | `1800000` | Whole dispatch deadline, including discovery and account fallback |
-| `retryPolicy` | `normal`, at most 5 retries, 500 ms initial delay, 30000 ms cap, 0.1 jitter | Host retry policy; retryable codes `EMPTY_RESPONSE` / `RATE_LIMIT` / `SERVER` / `TIMEOUT` / `TRANSPORT` |
+| `retryPolicy` | `normal`, at most 5 retries, 500 ms initial delay, 300000 ms cap, 0.1 jitter | Host retry policy; retryable codes `EMPTY_RESPONSE` / `RATE_LIMIT` / `SERVER` / `TIMEOUT` / `TRANSPORT` |
 | `maxImages` | unlimited | Cap on retained image occurrences per request |
 | `maxRequestImageBytes` | `20971520` | Base64 image payload cap per request, in bytes |
 | `requestImagePixelBudget` | `4194304` | Total-pixel budget for one request image (2048 × 2048) |
@@ -230,7 +230,7 @@ Both windows are rolling: a reset time exists only while something has been spen
 A wallet-only account without a plan grant has no monthly pool; the plugin says so explicitly (its balance is still shown on its own line) instead of showing 0%.
 
 **Q: What should I do about 429 rate limits?**
-The plugin honours the upstream `Retry-After` (clamped to 1–300 seconds), and the host retry policy caps backoff at 30 seconds by default. If limits still trigger often, lower the number of concurrent subagents or configure several accounts and turn on **Automatic fallback**.
+The plugin honours the upstream `Retry-After` (clamped to 1–300 seconds), and the host retry policy allows the full range by default. If limits still trigger often, lower the number of concurrent subagents or configure several accounts and turn on **Automatic fallback**.
 
 **Q: One model keeps failing with `503 provider_not_configured`.**
 The gateway lists a model before the upstream provider behind it is wired up (Anthropic models, for instance, while that provider is not enabled on the OpenKodo side). It is neither your key nor your quota: switching accounts or waiting will not change it. The plugin records that refusal per model — the Models tab marks the row **Not serving**, shows the status and upstream reason in the detail pane, and locks its switch — and classifies the response as `MODEL_UNSUPPORTED` so it never enters the retry queue. Pick another model until the provider is enabled.

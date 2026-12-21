@@ -270,8 +270,12 @@ export const DEFAULT_RETRY_MAX_RETRIES = 5
 
 export const DEFAULT_RETRY_INITIAL_DELAY_MS = 500
 
-/** Accommodate OpenKodo 429 Retry-After headers out of the box. */
-export const DEFAULT_RETRY_MAX_DELAY_MS = 30_000
+/**
+ * Match the 1–300s upstream retry delay range. DSH's normal retry mode skips
+ * the retry entirely when a provider hint exceeds this cap, so a smaller value
+ * turns Cloudflare's 60s 502 retry_after into a failed turn.
+ */
+export const DEFAULT_RETRY_MAX_DELAY_MS = 300_000
 
 export const DEFAULT_RETRY_JITTER_RATIO = 0.1
 

@@ -1434,7 +1434,7 @@ describe('provider retry policy', () => {
     expect(adapter.providerRetryPolicy(PROVIDER_ID)).toMatchObject({
       mode: 'normal',
       maxRetries: 5,
-      maxDelayMs: 30_000,
+      maxDelayMs: 300_000,
     })
 
     const customAdapter = new OpenKodoAdapter({

@@ -180,14 +180,14 @@ describe('profile entry identity', () => {
 })
 
 describe('retry policy configuration', () => {
-  it('defaults to normal mode with a 30s maxDelayMs cap to absorb OpenKodo 429 Retry-After delays', () => {
+  it('defaults to normal mode with a 300s maxDelayMs cap so DSH retries within the whole upstream retry range', () => {
     expect(DEFAULT_CONFIG.retryPolicy).toEqual({
       mode: 'normal',
       maxRetries: 5,
       retryableCodes: ['EMPTY_RESPONSE', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT'],
       backoff: {
         initialDelayMs: 500,
-        maxDelayMs: 30_000,
+        maxDelayMs: 300_000,
         jitterRatio: 0.1,
       },
     })

@@ -197,7 +197,7 @@ dsh plugin --profile web remove dsh-openkodo
 | `streamIdleTimeoutMs` | `300000` | 流式响应允许的最大空闲间隔 |
 | `requestPreparationTimeoutMs` | `60000` | 目录发现与单次尝试的凭据 / 图片准备超时 |
 | `requestTimeoutMs` | `1800000` | 整轮请求总超时（含发现与账号回退） |
-| `retryPolicy` | `normal`，最多 5 次，初始 500 ms，上限 30000 ms，抖动 0.1 | 宿主重试策略；可重试码 `EMPTY_RESPONSE` / `RATE_LIMIT` / `SERVER` / `TIMEOUT` / `TRANSPORT` |
+| `retryPolicy` | `normal`，最多 5 次，初始 500 ms，上限 300000 ms，抖动 0.1 | 宿主重试策略；可重试码 `EMPTY_RESPONSE` / `RATE_LIMIT` / `SERVER` / `TIMEOUT` / `TRANSPORT` |
 | `maxImages` | 不限 | 单次请求保留的图片张数上限 |
 | `maxRequestImageBytes` | `20971520` | 单次请求 base64 图片载荷上限（字节） |
 | `requestImagePixelBudget` | `4194304` | 单张图片像素预算（2048 × 2048） |
@@ -227,7 +227,7 @@ Headless profile 的 patch 示例见 [examples/headless.patch.yml](examples/head
 没有套餐额度的钱包型账号没有月度额度池，插件会明确显示「无月度额度池」（余额仍单独显示），而不是把它显示成 0%。
 
 **Q：遇到 429 限流怎么办？**
-插件遵循上游 `Retry-After`（冷却限制在 1–300 秒），宿主重试策略默认最大退避 30 秒。仍频繁限流时，建议降低并发 subagent 数量，或配置多个账号并开启「自动使用备用账号」。
+插件遵循上游 `Retry-After`（冷却限制在 1–300 秒），宿主重试策略默认上限 300 秒以覆盖整个范围。仍频繁限流时，建议降低并发 subagent 数量，或配置多个账号并开启「自动使用备用账号」。
 
 **Q：选某个模型一直报 `503 provider_not_configured`？**
 这表示网关已经列出该模型，但上游提供方还没接入（例如 Anthropic 系模型在 OpenKodo 侧尚未启用），不是你的 Key 或额度问题，换账号、等一会儿都不会好。插件会把这类拒绝按模型记录：模型页对应行显示「暂不可用」并在详情中给出状态码与上游原因，开关置灰；同时这类响应归类为 `MODEL_UNSUPPORTED`，不进入重试队列，避免反复退避。在上游接入前请选用其他模型。

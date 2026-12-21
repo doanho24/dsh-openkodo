@@ -157,8 +157,12 @@ export type RetryMode = typeof RETRY_MODES[number];
 export declare const DEFAULT_RETRY_MODE: RetryMode;
 export declare const DEFAULT_RETRY_MAX_RETRIES = 5;
 export declare const DEFAULT_RETRY_INITIAL_DELAY_MS = 500;
-/** Accommodate OpenKodo 429 Retry-After headers out of the box. */
-export declare const DEFAULT_RETRY_MAX_DELAY_MS = 30000;
+/**
+ * Match the 1–300s upstream retry delay range. DSH's normal retry mode skips
+ * the retry entirely when a provider hint exceeds this cap, so a smaller value
+ * turns Cloudflare's 60s 502 retry_after into a failed turn.
+ */
+export declare const DEFAULT_RETRY_MAX_DELAY_MS = 300000;
 export declare const DEFAULT_RETRY_JITTER_RATIO = 0.1;
 export declare const DEFAULT_RETRYABLE_CODES: readonly ["EMPTY_RESPONSE", "RATE_LIMIT", "SERVER", "TIMEOUT", "TRANSPORT"];
 export interface KodoRetryBackoffConfig {

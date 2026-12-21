@@ -492,6 +492,25 @@ export interface KodoUsage {
      */
     lastFailure?: KodoLastFailure;
 }
+/** Token usage of one committed assistant reply, attributed to its provider model. */
+export interface KodoSessionTurnUsage {
+    model: string;
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+}
+/** Tokens and requests this plugin has completed in one DSH session. */
+export interface KodoSessionUsage {
+    sessionId: string;
+    requests: number;
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+    /** Per-request rows, so context tiers and peak rates are priced per request. */
+    turns: readonly KodoSessionTurnUsage[];
+}
 /**
  * One billing period's totals, as the gateway counts them.
  *
@@ -616,6 +635,7 @@ export interface KodoAllowances {
  */
 export declare function parseKodoAllowances(value: unknown): KodoAllowances;
 export declare function parseKodoUsage(value: unknown): KodoUsage;
+export declare function parseKodoSessionUsage(value: unknown): KodoSessionUsage;
 declare module '@deepseek-ai/dsh-typert-protocol' {
     interface RemoteErrorDetailsMap {
         'openkodo/usage-unavailable': {
@@ -639,6 +659,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
             read(): Promise<RemoteResult<KodoUsage>>;
             readAccount(ref: string): Promise<RemoteResult<KodoUsage>>;
             readAllowances(): Promise<RemoteResult<KodoAllowances>>;
+            readSessionUsage(sessionId: string): Promise<RemoteResult<KodoSessionUsage>>;
         };
     }
 }

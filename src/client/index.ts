@@ -12,6 +12,7 @@ import {
   type ConnectionProbeInput,
   type ConnectionProbeResult,
   type KodoModelCatalog,
+  type KodoSessionUsage,
   type KodoUsage,
   type KodoSessionAccount,
   kodoRemote,
@@ -251,6 +252,11 @@ function createPageReaders(
     readers.readAccountUsage = (ref: string, force?: boolean) => store.readAccount(ref, force)
     readers.readAllowances = async () => {
       const result = await remote.openkodoUsage.readAllowances()
+      if (!result.ok) throw result.error
+      return result.value
+    }
+    readers.readSessionUsage = async (sessionId: string) => {
+      const result = await remote.openkodoUsage.readSessionUsage(sessionId)
       if (!result.ok) throw result.error
       return result.value
     }
@@ -548,6 +554,11 @@ export function registerUsagePill(
       if (!result.ok) throw result.error
       return result.value
     }
+    const fallbackSessionUsage = async (sessionId: string): Promise<KodoSessionUsage> => {
+      const result = await (ready as ClientContext).remote.openkodoUsage.readSessionUsage(sessionId)
+      if (!result.ok) throw result.error
+      return result.value
+    }
     const readAccountUsage = readers?.readAccountUsage ?? fallbackAccountUsage
     const translate = ready.locale.bind('settings.openkodo')
     const usageProps = (): Omit<UsagePillProps, 'directory'> => ({
@@ -560,6 +571,7 @@ export function registerUsagePill(
       },
       readUsage: readers?.readUsage ?? fallbackUsage,
       readAccountUsage,
+      readSessionUsage: readers?.readSessionUsage ?? fallbackSessionUsage,
       ...(readModels ? { readModels } : {}),
       ...(catalog ? { catalog } : {}),
       ...(openSettings ? { openSettings } : {}),

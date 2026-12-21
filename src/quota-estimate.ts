@@ -5,6 +5,7 @@ import {
   type KodoModel,
   type KodoModelPrice,
   type KodoPlan,
+  type KodoSessionTurnUsage,
   type KodoUsage,
   type UsageWindow,
 } from './contracts.ts'
@@ -22,6 +23,8 @@ export interface RequestTokens {
   cacheRead: number
   /** Output tokens. */
   output: number
+  /** Input tokens written to the prompt cache. */
+  cacheWrite?: number
 }
 
 export const QUOTA_WORKLOAD_TOKENS: Readonly<Record<QuotaWorkloadProfile, RequestTokens>> = {
@@ -114,18 +117,49 @@ export function estimateRequestCostUsd(
   nowMs: number = Date.now(),
 ): number | undefined {
   if (!price || isCurrentlyFree(price, nowMs)) return undefined
-  const totalInput = tokens.input + tokens.cacheRead
+  const cacheWrite = tokens.cacheWrite ?? 0
+  const totalInput = tokens.input + tokens.cacheRead + cacheWrite
   let rates: Pick<KodoModelPrice, 'input' | 'output' | 'cacheRead' | 'cacheWrite'> = price
   for (const tier of price.tiers ?? []) {
     if (totalInput > tier.inputTokensAbove) rates = tier
   }
   // A tariff without a published cache discount prices cached tokens as input.
   const cacheReadRate = rates.cacheRead > 0 ? rates.cacheRead : rates.input
+  const cacheWriteRate = rates.cacheWrite > 0 ? rates.cacheWrite : rates.input
   // The published base is the off-peak rate for a tariff with a peak factor;
   // inside a peak window the same factor applies to every token category.
   const factor = price.peakFactor !== undefined && isPeakTime(nowMs) ? price.peakFactor : 1
-  const usd = factor * (tokens.input * rates.input + tokens.cacheRead * cacheReadRate + tokens.output * rates.output) / 1_000_000
+  const usd = factor * (tokens.input * rates.input + tokens.cacheRead * cacheReadRate + cacheWrite * cacheWriteRate + tokens.output * rates.output) / 1_000_000
   return Number.isFinite(usd) && usd > 0 ? usd : undefined
+}
+
+/**
+ * Estimated cost of one session's completed replies at published tariffs.
+ * Each reply is priced on its own context size so tier thresholds stay per request.
+ * @returns US dollars, or undefined when a used model has no usable tariff.
+ */
+export function estimateSessionCostUsd(
+  turns: readonly KodoSessionTurnUsage[],
+  models: readonly Pick<KodoModel, 'id' | 'price'>[],
+  nowMs: number = Date.now(),
+): number | undefined {
+  if (turns.length === 0) return 0
+  const prices = new Map(models.map(model => [model.id, model.price]))
+  let total = 0
+  for (const turn of turns) {
+    const price = prices.get(turn.model)
+    if (!price) return undefined
+    if (isCurrentlyFree(price, nowMs)) continue
+    const usd = estimateRequestCostUsd(price, {
+      input: turn.inputTokens,
+      cacheRead: turn.cacheReadTokens,
+      cacheWrite: turn.cacheWriteTokens,
+      output: turn.outputTokens,
+    }, nowMs)
+    if (usd === undefined) return undefined
+    total += usd
+  }
+  return total
 }
 
 /** Credits a spend window still allows; undefined when its absolute amounts are unknown. */

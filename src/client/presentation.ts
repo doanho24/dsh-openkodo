@@ -114,6 +114,13 @@ export const en = {
   usageLastUpdated: 'Last updated',
   usageRetry: 'Retry now',
   usageRefresh: 'Refresh quota',
+  sessionUsageTitle: 'This session',
+  sessionUsageRequests: 'Requests',
+  sessionUsageInput: 'Input',
+  sessionUsageOutput: 'Output',
+  sessionUsageCacheHit: 'Cache hit',
+  sessionUsageCost: 'Est. cost',
+  sessionUsageHint: 'Estimated from token counts recorded in this session at published rates.',
   sidebarQuotaCollapse: 'Collapse the quota card',
   usageRefreshing: 'Refreshing…',
   nav: 'OpenKodo',
@@ -590,6 +597,13 @@ export const zh: typeof en = {
   usageLastUpdated: '更新于',
   usageRetry: '立即重试',
   usageRefresh: '刷新额度',
+  sessionUsageTitle: '本次会话',
+  sessionUsageRequests: '请求',
+  sessionUsageInput: '输入',
+  sessionUsageOutput: '输出',
+  sessionUsageCacheHit: '缓存命中',
+  sessionUsageCost: '预估费用',
+  sessionUsageHint: '根据本会话记录的 token 数和公开价格估算。',
   sidebarQuotaCollapse: '收起额度卡片',
   usageRefreshing: '正在刷新…',
   nav: 'OpenKodo',
@@ -1066,6 +1080,13 @@ export const ja: typeof en = {
   usageLastUpdated: '最終更新',
   usageRetry: '今すぐ再試行',
   usageRefresh: 'クォータを更新',
+  sessionUsageTitle: 'このセッション',
+  sessionUsageRequests: 'リクエスト',
+  sessionUsageInput: '入力',
+  sessionUsageOutput: '出力',
+  sessionUsageCacheHit: 'キャッシュヒット',
+  sessionUsageCost: '推定コスト',
+  sessionUsageHint: 'このセッションに記録されたトークン数と公開料金からの概算です。',
   sidebarQuotaCollapse: 'クォータカードを折りたたむ',
   usageRefreshing: '更新中…',
   nav: 'OpenKodo',
@@ -1542,6 +1563,13 @@ export const de: typeof en = {
   usageLastUpdated: 'Zuletzt aktualisiert',
   usageRetry: 'Jetzt erneut versuchen',
   usageRefresh: 'Kontingent aktualisieren',
+  sessionUsageTitle: 'Diese Sitzung',
+  sessionUsageRequests: 'Anfragen',
+  sessionUsageInput: 'Eingabe',
+  sessionUsageOutput: 'Ausgabe',
+  sessionUsageCacheHit: 'Cache-Treffer',
+  sessionUsageCost: 'Geschätzte Kosten',
+  sessionUsageHint: 'Geschätzt aus den in dieser Sitzung erfassten Token-Zahlen zu den veröffentlichten Preisen.',
   sidebarQuotaCollapse: 'Guthabenkarte einklappen',
   usageRefreshing: 'Wird aktualisiert…',
   nav: 'OpenKodo',
@@ -2018,6 +2046,13 @@ export const fr: typeof en = {
   usageLastUpdated: 'Dernière mise à jour',
   usageRetry: 'Réessayer maintenant',
   usageRefresh: 'Actualiser le quota',
+  sessionUsageTitle: 'Cette session',
+  sessionUsageRequests: 'Requêtes',
+  sessionUsageInput: 'Entrée',
+  sessionUsageOutput: 'Sortie',
+  sessionUsageCacheHit: 'Cache',
+  sessionUsageCost: 'Coût estimé',
+  sessionUsageHint: 'Estimation d’après les jetons enregistrés dans cette session et les tarifs publiés.',
   sidebarQuotaCollapse: 'Replier la carte de quota',
   usageRefreshing: 'Actualisation…',
   nav: 'OpenKodo',
@@ -2494,6 +2529,13 @@ export const es: typeof en = {
   usageLastUpdated: 'Última actualización',
   usageRetry: 'Reintentar ahora',
   usageRefresh: 'Actualizar cuota',
+  sessionUsageTitle: 'Esta sesión',
+  sessionUsageRequests: 'Solicitudes',
+  sessionUsageInput: 'Entrada',
+  sessionUsageOutput: 'Salida',
+  sessionUsageCacheHit: 'Acierto de caché',
+  sessionUsageCost: 'Coste estimado',
+  sessionUsageHint: 'Estimado a partir de los tokens registrados en esta sesión y las tarifas publicadas.',
   sidebarQuotaCollapse: 'Contraer la tarjeta de cuota',
   usageRefreshing: 'Actualizando…',
   nav: 'OpenKodo',
@@ -3033,6 +3075,7 @@ const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
 const priceFormatters = new Map<string, Intl.NumberFormat>()
 const creditFormatters = new Map<string, Intl.NumberFormat>()
 const tokenFormatters = new Map<string, Intl.NumberFormat>()
+const compactTokenFormatters = new Map<string, Intl.NumberFormat>()
 
 /** A published rate in USD per million tokens, with only the digits the rate needs. */
 export function formatTokenPrice(rate: number, locale?: string): string {
@@ -3083,6 +3126,16 @@ export function formatTokenCount(value: number, locale?: string): string {
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale)
     tokenFormatters.set(locale ?? '', formatter)
+  }
+  return formatter.format(value)
+}
+
+/** A short token count for compact cards; the exact figure belongs in its title. */
+export function formatCompactTokens(value: number, locale?: string): string {
+  let formatter = compactTokenFormatters.get(locale ?? '')
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 })
+    compactTokenFormatters.set(locale ?? '', formatter)
   }
   return formatter.format(value)
 }

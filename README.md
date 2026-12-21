@@ -151,6 +151,8 @@ dsh plugin --profile web remove dsh-openkodo
 
 额度在三个位置常驻：侧边栏底部的额度面板、输入栏右侧的胶囊与它的弹层。
 
+输入栏额度弹层还提供**本次会话**块：当前对话中本插件已完成回复的请求数、输入/输出 token、缓存命中率与估算花费。花费按本地会话 token 数、公开价格逐请求计算（因此长上下文阶梯按单次请求正确适用），弹层打开时每 4 秒刷新。
+
 ![侧边栏额度面板：三档窗口、请求护栏与上一轮花费](docs/assets/screenshots/06-sidebar-quota.png)
 
 ![输入栏额度弹层：三个窗口百分比、重置时间与上一轮花费](docs/assets/screenshots/07-composer-quota.png)

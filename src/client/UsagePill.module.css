@@ -160,6 +160,18 @@ button.accChip:disabled { opacity: .5; cursor: default; }
 .modelEstimateVal { flex: none; font-family: var(--kodo-number-font); font-variant-numeric: tabular-nums; color: var(--kodo-muted); }
 .modelBottleneck { margin-top: 3px; font-size: 10.5px; line-height: 1.4; color: var(--kodo-muted); text-align: right; }
 
+.session { flex: none; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--kodo-border); }
+.sessionHead { margin-bottom: 4px; font-size: 11px; line-height: 16px; color: var(--kodo-muted); }
+.sessionStats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 14px; margin: 0; }
+.sessionStats > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.sessionStats dt { font-size: 11px; line-height: 16px; color: var(--kodo-muted); white-space: nowrap; }
+.sessionStats dd { margin: 0; font-family: var(--kodo-number-font); font-size: 11.5px; font-weight: 500;
+  font-variant-numeric: tabular-nums; color: var(--kodo-text); white-space: nowrap; }
+.sessionCost { display: flex; align-items: baseline; gap: 6px; margin-top: 5px; padding-top: 5px;
+  border-top: 1px solid var(--kodo-border); font-size: 11px; line-height: 16px; color: var(--kodo-muted); cursor: help; }
+.sessionCost strong { margin-left: auto; font-family: var(--kodo-number-font); font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums; color: var(--kodo-text); }
+
 .actions { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 8px;
   font-size: 11px; line-height: 17px; color: var(--kodo-muted); }
 .actions .updated { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }

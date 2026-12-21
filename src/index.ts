@@ -141,6 +141,7 @@ export function apply(ctx: Context, raw?: OpenKodoConfig | LiveConfig): void {
     accountRefs: () => accountsOf(current()).map(account => account.apiKeyEnv),
     lastSwitch: () => accountManager.lastSwitch(),
     lastFailure: () => lastFailure,
+    sessions: () => ctx.get('sessions'),
   })
   const logger = {
     fallback: ({ url, error }: { url: string; error: unknown; kept: number }): void => {

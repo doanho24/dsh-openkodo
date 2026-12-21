@@ -8,6 +8,7 @@ import type {
   ConnectionProbeInput,
   ConnectionProbeResult,
   KodoAllowances,
+  KodoSessionUsage,
   KodoUsage,
 } from '../../contracts.ts'
 import type { OpenKodoSectionFace, OpenKodoSectionState } from '../controller.ts'
@@ -40,6 +41,8 @@ export interface PageReaders {
   readAccountUsage?: (ref: string, force?: boolean) => Promise<KodoUsage>
   /** Per-model spend allowances for every tier; absent without the remote. */
   readAllowances?: () => Promise<KodoAllowances>
+  /** Token usage of this plugin's replies in one DSH session; absent without the remote. */
+  readSessionUsage?: (sessionId: string) => Promise<KodoSessionUsage>
   /** Drop every retained entry; absent without the remote. */
 }
 

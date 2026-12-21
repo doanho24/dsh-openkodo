@@ -1,5 +1,5 @@
 /** Credit-window estimates: how many requests a model still allows. */
-import { type KodoModel, type KodoModelPrice, type KodoPlan, type KodoUsage, type UsageWindow } from './contracts.ts';
+import { type KodoModel, type KodoModelPrice, type KodoPlan, type KodoSessionTurnUsage, type KodoUsage, type UsageWindow } from './contracts.ts';
 export declare const QUOTA_WORKLOAD_PROFILES: readonly ["chat", "coding", "agent"];
 export type QuotaWorkloadProfile = typeof QUOTA_WORKLOAD_PROFILES[number];
 /** Token shape of one request under a workload profile. */
@@ -10,6 +10,8 @@ export interface RequestTokens {
     cacheRead: number;
     /** Output tokens. */
     output: number;
+    /** Input tokens written to the prompt cache. */
+    cacheWrite?: number;
 }
 export declare const QUOTA_WORKLOAD_TOKENS: Readonly<Record<QuotaWorkloadProfile, RequestTokens>>;
 /** The pricing page's public basis: 100K input with a 90% cache hit plus 500 output tokens. */
@@ -82,6 +84,12 @@ export interface ModelQuotaInput {
  * @returns the cost in US dollars, or undefined when the tariff is unusable.
  */
 export declare function estimateRequestCostUsd(price: KodoModelPrice | undefined, tokens?: RequestTokens, nowMs?: number): number | undefined;
+/**
+ * Estimated cost of one session's completed replies at published tariffs.
+ * Each reply is priced on its own context size so tier thresholds stay per request.
+ * @returns US dollars, or undefined when a used model has no usable tariff.
+ */
+export declare function estimateSessionCostUsd(turns: readonly KodoSessionTurnUsage[], models: readonly Pick<KodoModel, 'id' | 'price'>[], nowMs?: number): number | undefined;
 /** Credits a spend window still allows; undefined when its absolute amounts are unknown. */
 export declare function windowRemaining(window: UsageWindow): number | undefined;
 /**

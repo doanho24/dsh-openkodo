@@ -6,6 +6,7 @@ import {
   effectiveUsageRemaining,
   estimateModelQuota,
   estimateRequestCostUsd,
+  estimateSessionCostUsd,
   windowRemaining,
 } from '../src/quota-estimate.ts'
 import type { KodoModel, KodoUsage, UsageWindow } from '../src/contracts.ts'
@@ -187,5 +188,46 @@ describe('estimateModelQuota', () => {
 
   it('has no estimate for an unpriced model', () => {
     expect(estimateModelQuota({ model: { id: 'bare' }, plan: 'go' })).toBeUndefined()
+  })
+})
+
+describe('estimateSessionCostUsd', () => {
+  const turn = (model: string, inputTokens: number, cacheReadTokens: number, outputTokens: number, cacheWriteTokens = 0) => ({
+    model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+  })
+  const model: KodoModel = {
+    id: 'tiered', name: 'Tiered',
+    price: {
+      input: 1, output: 2, cacheRead: 0.1, cacheWrite: 0.5,
+      tiers: [{ inputTokensAbove: 1_000, input: 4, output: 8, cacheRead: 0.4, cacheWrite: 2 }],
+    },
+  }
+
+  it('prices each request on its own context tier, not on the session total', () => {
+    const turns = [turn('tiered', 800, 100, 200), turn('tiered', 800, 100, 200)]
+    const one = (800 * 1 + 100 * 0.1 + 200 * 2) / 1_000_000
+    expect(estimateSessionCostUsd(turns, [model], offPeak)).toBeCloseTo(one * 2, 12)
+    const crossed = [turn('tiered', 800, 300, 200)]
+    expect(estimateSessionCostUsd(crossed, [model], offPeak))
+      .toBeCloseTo((800 * 4 + 300 * 0.4 + 200 * 8) / 1_000_000, 12)
+  })
+
+  it('bills cache writes at their own rate, or at input when unpriced, and applies peak factors', () => {
+    const plain: KodoModel = { id: 'plain', name: 'Plain', price: { input: 1, output: 2, cacheRead: 0.1, cacheWrite: 0.5, peakFactor: 2 } }
+    const turns = [turn('plain', 100, 50, 10, 40)]
+    const off = (100 * 1 + 50 * 0.1 + 40 * 0.5 + 10 * 2) / 1_000_000
+    expect(estimateSessionCostUsd(turns, [plain], offPeak)).toBeCloseTo(off, 12)
+    expect(estimateSessionCostUsd(turns, [plain], peak)).toBeCloseTo(off * 2, 12)
+    const uncachedWrite = { ...plain, price: { ...plain.price, cacheWrite: 0 } }
+    expect(estimateSessionCostUsd(turns, [uncachedWrite], offPeak))
+      .toBeCloseTo((100 * 1 + 50 * 0.1 + 40 * 1 + 10 * 2) / 1_000_000, 12)
+  })
+
+  it('returns zero for no requests, skips free tariffs, and reports unknown when any model is unpriced', () => {
+    expect(estimateSessionCostUsd([], [model])).toBe(0)
+    const free: KodoModel = { id: 'free', name: 'Free', price: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }
+    expect(estimateSessionCostUsd([turn('free', 100, 0, 10)], [free])).toBe(0)
+    expect(estimateSessionCostUsd([turn('missing', 100, 0, 10)], [model])).toBeUndefined()
+    expect(estimateSessionCostUsd([turn('tiered', 100, 0, 10), turn('missing', 100, 0, 10)], [model])).toBeUndefined()
   })
 })

@@ -1,6 +1,6 @@
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store';
 import type { ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client';
-import { type KodoModelCatalog, type KodoUsage, type UsageWindow, type UsagePillStyle, type KodoSessionAccount } from '../contracts.ts';
+import { type KodoModelCatalog, type KodoSessionUsage, type KodoUsage, type UsageWindow, type UsagePillStyle, type KodoSessionAccount } from '../contracts.ts';
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client';
 import type { OpenKodoSettings } from './controller.ts';
 import type { SharedModelCatalog } from './model-catalog-store.ts';
@@ -9,6 +9,8 @@ export interface UsagePillProps {
     settings: ConfigForm<OpenKodoSettings>;
     readUsage: (force?: boolean) => Promise<KodoUsage>;
     readAccountUsage?: (ref: string, force?: boolean) => Promise<KodoUsage>;
+    /** Token usage of this plugin's replies in the active DSH session. */
+    readSessionUsage?: (sessionId: string) => Promise<KodoSessionUsage>;
     readModels?: () => Promise<KodoModelCatalog>;
     /** Shared client-side model catalog cache; falls back to `readModels` when omitted. */
     catalog?: SharedModelCatalog;

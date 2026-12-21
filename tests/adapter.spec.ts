@@ -525,6 +525,18 @@ describe('requests and deadlines', () => {
       await adapter.dispose()
     })
 
+    it('classifies an in-band model_error SSE frame as a retryable server failure', async () => {
+      const gateway = await mockGateway()
+      gateway.setListings(fullLiveListing())
+      gateway.pushCompletions({ events: ['{"error":{"code":"model_error","message":"The model could not complete this request. Please retry.","type":"server_error"}}'] })
+      const adapter = await adapterFor(gateway.baseURL)
+
+      const failure = errorFailure(await drain(adapter.stream(requestOf())))
+
+      expect(failure).toMatchObject({ code: 'SERVER' })
+      await adapter.dispose()
+    })
+
     it.each([
       { status: 401, body: '{"error":{"message":"Invalid API key","type":"authentication_error"}}', code: 'AUTH' },
       { status: 402, body: '{"error":{"message":"Out of credits","code":"insufficient_credits"}}', code: 'QUOTA' },

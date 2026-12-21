@@ -898,6 +898,27 @@ export interface KodoUsage {
   lastFailure?: KodoLastFailure
 }
 
+/** Token usage of one committed assistant reply, attributed to its provider model. */
+export interface KodoSessionTurnUsage {
+  model: string
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+}
+
+/** Tokens and requests this plugin has completed in one DSH session. */
+export interface KodoSessionUsage {
+  sessionId: string
+  requests: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  /** Per-request rows, so context tiers and peak rates are priced per request. */
+  turns: readonly KodoSessionTurnUsage[]
+}
+
 /**
  * One billing period's totals, as the gateway counts them.
  *
@@ -1252,6 +1273,44 @@ export function parseKodoUsage(value: unknown): KodoUsage {
   return result
 }
 
+function parseSessionTokens(row: Record<string, unknown>, label: string): Omit<KodoSessionTurnUsage, 'model'> {
+  const tokens = {} as Omit<KodoSessionTurnUsage, 'model'>
+  for (const key of ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'] as const) {
+    const amount = row[key]
+    if (!Number.isSafeInteger(amount) || (amount as number) < 0) throw new Error(`Invalid OpenKodo session usage ${label}`)
+    tokens[key] = amount as number
+  }
+  return tokens
+}
+
+export function parseKodoSessionUsage(value: unknown): KodoSessionUsage {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid OpenKodo session usage')
+  const row = value as Record<string, unknown>
+  const sessionId = parseSessionId(row.sessionId)
+  if (!Array.isArray(row.turns) || row.turns.length > 100_000 || row.requests !== row.turns.length) {
+    throw new Error('Invalid OpenKodo session usage turns')
+  }
+  const declared = parseSessionTokens(row, 'totals')
+  const totals = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+  const turns: KodoSessionTurnUsage[] = []
+  for (const raw of row.turns) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid OpenKodo session usage turn')
+    const turn = raw as Record<string, unknown>
+    if (!textField(turn.model, 512)) throw new Error('Invalid OpenKodo session usage model')
+    const tokens = parseSessionTokens(turn, 'turn')
+    totals.inputTokens += tokens.inputTokens
+    totals.outputTokens += tokens.outputTokens
+    totals.cacheReadTokens += tokens.cacheReadTokens
+    totals.cacheWriteTokens += tokens.cacheWriteTokens
+    turns.push({ model: turn.model, ...tokens })
+  }
+  if (totals.inputTokens !== declared.inputTokens || totals.outputTokens !== declared.outputTokens
+    || totals.cacheReadTokens !== declared.cacheReadTokens || totals.cacheWriteTokens !== declared.cacheWriteTokens) {
+    throw new Error('Invalid OpenKodo session usage totals')
+  }
+  return { sessionId, requests: turns.length, ...totals, turns }
+}
+
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
     'openkodo/usage-unavailable': {
@@ -1275,6 +1334,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       read(): Promise<RemoteResult<KodoUsage>>
       readAccount(ref: string): Promise<RemoteResult<KodoUsage>>
       readAllowances(): Promise<RemoteResult<KodoAllowances>>
+      readSessionUsage(sessionId: string): Promise<RemoteResult<KodoSessionUsage>>
     }
   }
 }
@@ -1288,6 +1348,16 @@ const usageCodec = {
 const allowancesCodec = {
   mode: 'strict' as const, typeSymbol: 'dsh-openkodo#KodoAllowances',
   schema: { parse: parseKodoAllowances }, create: () => ({ parse: parseKodoAllowances }),
+}
+
+const sessionUsageCodec = {
+  mode: 'strict' as const, typeSymbol: 'dsh-openkodo#KodoSessionUsage',
+  schema: { parse: parseKodoSessionUsage }, create: () => ({ parse: parseKodoSessionUsage }),
+}
+
+const usageSessionIdCodec = {
+  mode: 'strict' as const, typeSymbol: 'dsh-openkodo#UsageSessionId',
+  schema: { parse: parseSessionId }, create: () => ({ parse: parseSessionId }),
 }
 
 const parseRef = (value: unknown): string => {
@@ -1315,6 +1385,12 @@ export const usageRemote: TypertRemoteContribution = {
     service: 'openkodoUsage', namespace: 'openkodoUsage', method: 'readAllowances',
     invocation: { kind: 'direct' }, parameters: [],
     result: allowancesCodec,
+  }, {
+    id: 'dsh-openkodo#openkodoUsage/readSessionUsage',
+    service: 'openkodoUsage', namespace: 'openkodoUsage', method: 'readSessionUsage',
+    invocation: { kind: 'direct' },
+    parameters: [{ name: 'sessionId', wire: 'sessionId', source: 'json', codec: usageSessionIdCodec }],
+    result: sessionUsageCodec,
   }],
 }
 

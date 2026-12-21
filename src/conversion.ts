@@ -818,6 +818,12 @@ function classifyPiAiError(message: string): string {
   if (/\b413\b|failed to buffer the request body:\s*length limit exceeded|payload too large|request body too large/i.test(message)) return 'INVALID_REQUEST'
   if (/\b400\b|invalid.?request/i.test(message)) return 'INVALID_REQUEST'
   if (/\b5\d\d\b/.test(message)) return 'SERVER'
+  // OpenKodo can answer HTTP 200 with an in-band SSE error such as
+  // {"error":{"code":"model_error","type":"server_error","message":"The model
+  // could not complete this request. Please retry."}}. pi-ai drops the code
+  // and type, leaving only this retryable message; keep it eligible for the
+  // harness retry policy instead of treating it as a permanent PI_AI_ERROR.
+  if (/the model could not complete this request/i.test(message)) return 'SERVER'
   if (/\btime(?:d)?\s*out\b|timeout/i.test(message)) return 'TIMEOUT'
   // A stream truncated before the provider's terminal event: each pi-ai provider
   // throws its own wording when the wire closes mid-response without a terminal

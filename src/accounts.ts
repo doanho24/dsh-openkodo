@@ -19,6 +19,7 @@ import {
   parseKodoUsage,
   parseKodoAllowances,
   type KodoAllowances,
+  type KodoSessionUsage,
   type KodoUsage,
   type KodoRequestCredits,
   type KodoLastFailure,
@@ -29,6 +30,7 @@ import { credentialRef, type CredentialProvider } from '@deepseek-ai/dsh-credent
 import type { KodoAccountSettlement } from './adapter.ts'
 import { type OpenKodoConfig, assertBaseURL } from './config.ts'
 import type { Context } from '@deepseek-ai/cordis'
+import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { TypertRemoteService, RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { randomUUID } from 'node:crypto'
 import { attributionHeaders } from '@deepseek-ai/dsh-llm'
@@ -40,6 +42,7 @@ import {
   readUsageError,
 } from './transport.ts'
 import { readOpenKodoUsage } from './usage.ts'
+import { summarizeSessionUsage } from './session-usage.ts'
 import type { RequestCreditMicros } from './credits.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -456,6 +459,8 @@ interface UsageOptions {
   lastSwitch?: () => KodoAccountSwitch | undefined
   /** The most recent request failure, for the console's diagnostic line. */
   lastFailure?: () => KodoLastFailure | undefined
+  /** Host session store, when the profile exposes one. */
+  sessions?: () => { get(id: SessionId): { readEvents(): Promise<readonly SessionEvent[]> } | undefined } | undefined
 }
 
 /** One account's opaque identity, its last upstream call and its last usable read. */
@@ -525,6 +530,13 @@ export class KodoUsageService extends TypertRemoteService {
       throw new RemoteError('gateway/bad-request', 'Unknown OpenKodo account', {})
     }
     return this.readRef(ref)
+  }
+
+  /** Token usage of this plugin's committed replies in one DSH session. */
+  async readSessionUsage(sessionId: string): Promise<KodoSessionUsage> {
+    const session = this.options.sessions?.()?.get(sessionId as SessionId)
+    if (!session) return summarizeSessionUsage(sessionId, [])
+    return summarizeSessionUsage(sessionId, await session.readEvents())
   }
 
   /**

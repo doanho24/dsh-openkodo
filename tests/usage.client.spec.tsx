@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ModelDirectoryState } from '@deepseek-ai/dsh-client-ui-model-selection/client'
-import { PROVIDER_ID, type KodoModel, type KodoModelCatalog, type KodoUsage, type OpenKodoSettings } from '../src/contracts.ts'
+import { PROVIDER_ID, type KodoModel, type KodoModelCatalog, type KodoSessionUsage, type KodoUsage, type OpenKodoSettings } from '../src/contracts.ts'
 import { SidebarQuota, UsagePill, type UsagePillProps } from '../src/client/UsagePill.tsx'
 import { createSharedModelCatalog } from '../src/client/model-catalog-store.ts'
 import { en } from '../src/client/presentation.ts'
@@ -37,6 +37,8 @@ function harness(options: {
   model?: string
   models?: readonly KodoModel[]
   accounts?: OpenKodoSettings['accounts']
+  sessionId?: string
+  sessionUsage?: KodoSessionUsage | (() => Promise<KodoSessionUsage>)
 } = {}) {
   const usage = options.usage ?? usageOf()
   const readUsage = vi.fn(async () => (typeof usage === 'function' ? usage() : usage))
@@ -47,6 +49,10 @@ function harness(options: {
   })
   const readModels = vi.fn(async (): Promise<KodoModelCatalog> => ({ models: options.models ?? [priced], stale: false }))
   const catalog = createSharedModelCatalog(readModels)
+  const sessionUsage = options.sessionUsage ?? {
+    sessionId: 'session-empty', requests: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, turns: [],
+  }
+  const readSessionUsage = vi.fn(async () => (typeof sessionUsage === 'function' ? sessionUsage() : sessionUsage))
   const props = {
     directory: directoryOf(options.provider === undefined && options.model === undefined
       ? undefined
@@ -56,10 +62,11 @@ function harness(options: {
     readAccountUsage,
     readModels,
     catalog,
+    ...(options.sessionId ? { sessionId: options.sessionId, readSessionUsage } : {}),
     t,
     getLocale: () => 'en-US',
   } satisfies UsagePillProps
-  return { host, readUsage, readAccountUsage, readModels, props }
+  return { host, readUsage, readAccountUsage, readModels, readSessionUsage, props }
 }
 
 async function openPanel(props: UsagePillProps) {
@@ -699,6 +706,65 @@ describe('theme tokens', () => {
       if (key.startsWith('--')) expect(key.startsWith('--kodo-')).toBe(true)
     }
     expect(root.getAttribute('style')).toContain('--kodo-accent')
+  })
+})
+
+describe('session usage block', () => {
+  const sessionUsage: KodoSessionUsage = {
+    sessionId: 'session-demo', requests: 2, inputTokens: 1500, outputTokens: 750, cacheReadTokens: 6000, cacheWriteTokens: 0,
+    turns: [
+      { model: priced.id, inputTokens: 1000, outputTokens: 500, cacheReadTokens: 4000, cacheWriteTokens: 0 },
+      { model: priced.id, inputTokens: 500, outputTokens: 250, cacheReadTokens: 2000, cacheWriteTokens: 0 },
+    ],
+  }
+
+  it('shows requests, tokens, cache hit and per-request cost for the current session', async () => {
+    const { props, readSessionUsage } = harness({ sessionId: 'session-demo', sessionUsage })
+    const { view } = await openPanel(props)
+    const block = await screen.findByRole('region', { name: 'This session' })
+    await waitFor(() => { expect(block.textContent).toContain('$0.0005') })
+    expect(readSessionUsage).toHaveBeenCalledTimes(1)
+    expect(block.textContent).toContain('1.5K')
+    expect(block.textContent).toContain('750')
+    expect(block.textContent).toContain('80%')
+    expect(block.textContent).toContain('Requests')
+    expect(block.textContent).toContain('Cache hit')
+    view.unmount()
+  })
+
+  it('stays hidden without a session or before the first request, and stops polling on unmount', async () => {
+    const noSession = harness({ sessionUsage })
+    const first = render(<UsagePill {...noSession.props} />)
+    fireEvent.click(await screen.findByRole('button', { name: /OpenKodo quota/ }))
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('region', { name: 'This session' })).toBeNull()
+    expect(noSession.readSessionUsage).not.toHaveBeenCalled()
+    first.unmount()
+
+    const empty = harness({ sessionId: 'session-empty' })
+    const second = render(<UsagePill {...empty.props} />)
+    fireEvent.click(await screen.findByRole('button', { name: /OpenKodo quota/ }))
+    await screen.findByRole('dialog')
+    await waitFor(() => { expect(empty.readSessionUsage).toHaveBeenCalledTimes(1) })
+    expect(screen.queryByRole('region', { name: 'This session' })).toBeNull()
+    second.unmount()
+  })
+
+  it('refreshes while open and disposes the timer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { props, readSessionUsage } = harness({ sessionId: 'session-demo', sessionUsage })
+      const view = render(<UsagePill {...props} />)
+      await screen.findByRole('button', { name: /OpenKodo quota/ })
+      fireEvent.click(screen.getByRole('button', { name: /OpenKodo quota/ }))
+      await screen.findByRole('dialog')
+      await waitFor(() => { expect(readSessionUsage).toHaveBeenCalledTimes(1) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+      expect(readSessionUsage).toHaveBeenCalledTimes(2)
+      view.unmount()
+      await act(async () => { await vi.advanceTimersByTimeAsync(12000) })
+      expect(readSessionUsage).toHaveBeenCalledTimes(2)
+    } finally { vi.useRealTimers() }
   })
 })
 

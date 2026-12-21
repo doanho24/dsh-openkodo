@@ -1,9 +1,10 @@
 /** Serialized account commands, primary selection and plugin usage reads. */
-import { type SettingsWriteResult, type KodoAccountSwitch, type KodoSessionAccount, type AccountCommand, type KodoAllowances, type KodoUsage, type KodoLastFailure } from './contracts.ts';
+import { type SettingsWriteResult, type KodoAccountSwitch, type KodoSessionAccount, type AccountCommand, type KodoAllowances, type KodoSessionUsage, type KodoUsage, type KodoLastFailure } from './contracts.ts';
 import { type CredentialProvider } from '@deepseek-ai/dsh-credentials';
 import type { KodoAccountSettlement } from './adapter.ts';
 import { type OpenKodoConfig } from './config.ts';
 import type { Context } from '@deepseek-ai/cordis';
+import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session';
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
 import { ProxyTransport } from './transport.ts';
 import type { RequestCreditMicros } from './credits.ts';
@@ -133,6 +134,12 @@ interface UsageOptions {
     lastSwitch?: () => KodoAccountSwitch | undefined;
     /** The most recent request failure, for the console's diagnostic line. */
     lastFailure?: () => KodoLastFailure | undefined;
+    /** Host session store, when the profile exposes one. */
+    sessions?: () => {
+        get(id: SessionId): {
+            readEvents(): Promise<readonly SessionEvent[]>;
+        } | undefined;
+    } | undefined;
 }
 /** Account statistics are fetched on the Host; credentials never enter the browser. */
 export declare class KodoUsageService extends TypertRemoteService {
@@ -144,6 +151,8 @@ export declare class KodoUsageService extends TypertRemoteService {
     constructor(ctx: Context, options: UsageOptions);
     read(): Promise<KodoUsage>;
     readAccount(ref: string): Promise<KodoUsage>;
+    /** Token usage of this plugin's committed replies in one DSH session. */
+    readSessionUsage(sessionId: string): Promise<KodoSessionUsage>;
     /**
      * The per-model spend allowances OpenKodo publishes for every tier.
      *

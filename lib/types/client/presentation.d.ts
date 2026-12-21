@@ -112,6 +112,13 @@ export declare const en: {
     usageLastUpdated: string;
     usageRetry: string;
     usageRefresh: string;
+    sessionUsageTitle: string;
+    sessionUsageRequests: string;
+    sessionUsageInput: string;
+    sessionUsageOutput: string;
+    sessionUsageCacheHit: string;
+    sessionUsageCost: string;
+    sessionUsageHint: string;
     sidebarQuotaCollapse: string;
     usageRefreshing: string;
     nav: string;
@@ -560,6 +567,8 @@ export type CopyTranslate = (key: keyof typeof en, params?: Record<string, unkno
 export declare function formatCredits(amount: number, locale?: string): string;
 /** Group a token count, as used by context-tier thresholds. */
 export declare function formatTokenCount(value: number, locale?: string): string;
+/** A short token count for compact cards; the exact figure belongs in its title. */
+export declare function formatCompactTokens(value: number, locale?: string): string;
 /** True when a window already refuses requests. */
 export declare function isWindowLimited(window: {
     status?: string;

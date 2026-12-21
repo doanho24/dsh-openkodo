@@ -15,6 +15,7 @@ import {
   type KodoModel,
   type KodoModelCatalog,
   type KodoPlan,
+  type KodoSessionUsage,
   type KodoUsage,
   type RequestWindow,
   type UsageWindow,
@@ -34,8 +35,11 @@ import type { SharedModelCatalog } from './model-catalog-store.ts'
 import {
   displayPercent,
   failoverNoticeText,
+  formatCompactTokens,
   formatDateTime,
   formatCredits,
+  formatTokenCount,
+  formatTokenPrice,
   isWindowLimited,
   lastRequestText,
   monthlyLines,
@@ -45,6 +49,7 @@ import {
   usageFailureCopy,
   useKodoThemeTokens,
 } from './presentation.ts'
+import { estimateSessionCostUsd } from '../quota-estimate.ts'
 import { KODO_ROW_GEOMETRY, KodoMark } from './KodoMark.tsx'
 import { sidebarCardBox, type CardBox } from './sidebar-card-box.ts'
 
@@ -53,6 +58,8 @@ export interface UsagePillProps {
   settings: ConfigForm<OpenKodoSettings>
   readUsage: (force?: boolean) => Promise<KodoUsage>
   readAccountUsage?: (ref: string, force?: boolean) => Promise<KodoUsage>
+  /** Token usage of this plugin's replies in the active DSH session. */
+  readSessionUsage?: (sessionId: string) => Promise<KodoSessionUsage>
   readModels?: () => Promise<KodoModelCatalog>
   /** Shared client-side model catalog cache; falls back to `readModels` when omitted. */
   catalog?: SharedModelCatalog
@@ -79,6 +86,7 @@ type UsageVariant = 'pill' | 'sidebar' | 'sidebar-icon'
 
 const unchanged = () => 0
 const noConversation = () => undefined
+const noModels = (): readonly KodoModel[] | null => null
 
 const noSubscription = () => () => {}
 
@@ -424,6 +432,7 @@ function UsageSurface({ settings, credentialChanges, variant, provider, selected
   return visible ? <ActiveUsage key={JSON.stringify([variant === 'pill' ? activeRef : sessionId, config.value?.baseURL, config.value?.proxyURL, credentialRevision, accounts.map(a => [a.id, a.apiKeyEnv])])}
     {...props} readUsage={readSurfaceUsage}
     readAccountUsage={readAccountUsage}
+    sessionId={sessionId}
     accounts={accounts} activeRef={activeRef} callingRef={callingRef} writable={config.writable}
     sessionNotice={variant === 'pill' ? sessionAccount?.notice : undefined}
     onViewAccount={variant === 'sidebar' && readAccountUsage && accounts.length > 1
@@ -601,9 +610,70 @@ function QuotaMark({ usage, size }: { usage: KodoUsage; size: number }) {
   </svg>
 }
 
-/** The per-model 5-hour request guardrails the gateway reports for this account. */
+/** Local token totals for the open conversation; absent until this plugin completes a reply. */
+function SessionUsageBlock({ sessionId, readSessionUsage, catalog, endpointKey, t, getLocale }: {
+  sessionId: string
+  readSessionUsage: (sessionId: string) => Promise<KodoSessionUsage>
+  catalog?: SharedModelCatalog
+  endpointKey: string
+  t: UsagePillProps['t']
+  getLocale?: () => string
+}) {
+  const models = useSyncExternalStore(catalog?.store.subscribe ?? noSubscription,
+    catalog?.store.getSnapshot ?? noModels, catalog?.store.getSnapshot ?? noModels)
+  const [state, setState] = useState<{ sessionId: string; usage?: KodoSessionUsage }>()
+  const reader = useRef(readSessionUsage)
+  reader.current = readSessionUsage
+  useEffect(() => {
+    if (catalog) void catalog.ensureLoaded(endpointKey)
+  }, [catalog, endpointKey])
+  useEffect(() => {
+    let alive = true
+    let busy = false
+    setState(previous => previous?.sessionId === sessionId ? previous : undefined)
+    const refresh = async () => {
+      if (busy || document.visibilityState === 'hidden') return
+      busy = true
+      try {
+        const usage = await reader.current(sessionId)
+        if (alive) setState({ sessionId, usage })
+      } catch { /* Keep the last reading; the quota card owns connection failures. */ }
+      finally { busy = false }
+    }
+    void refresh()
+    const timer = setInterval(() => { void refresh() }, 4000)
+    const visible = () => { void refresh() }
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      alive = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [sessionId])
+  const usage = state?.sessionId === sessionId ? state.usage : undefined
+  if (!usage || usage.requests === 0) return null
+  const locale = getLocale?.()
+  const cost = estimateSessionCostUsd(usage.turns, models ?? [])
+  const inputTotal = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
+  const cacheHit = inputTotal > 0 ? usage.cacheReadTokens / inputTotal : 0
+  const hitText = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(cacheHit)
+  return <section className={css.session} aria-label={t('sessionUsageTitle')}>
+    <div className={css.sessionHead}>{t('sessionUsageTitle')}</div>
+    <dl className={css.sessionStats}>
+      <div><dt>{t('sessionUsageRequests')}</dt><dd>{formatTokenCount(usage.requests, locale)}</dd></div>
+      <div><dt>{t('sessionUsageInput')}</dt><dd title={formatTokenCount(usage.inputTokens, locale)}>{formatCompactTokens(usage.inputTokens, locale)}</dd></div>
+      <div><dt>{t('sessionUsageOutput')}</dt><dd title={formatTokenCount(usage.outputTokens, locale)}>{formatCompactTokens(usage.outputTokens, locale)}</dd></div>
+      <div><dt>{t('sessionUsageCacheHit')}</dt><dd>{hitText}</dd></div>
+    </dl>
+    <div className={css.sessionCost} title={t('sessionUsageHint')}>
+      <span>{t('sessionUsageCost')}</span>
+      <strong>{cost === undefined ? '—' : formatTokenPrice(cost, locale)}</strong>
+    </div>
+  </section>
+}
 
-function ActiveUsage({ readUsage, readAccountUsage, readModels, catalog, t, getLocale, accounts, activeRef, callingRef, sessionNotice, writable, selectAccount, onViewAccount, variant, pillStyle, pillBorder, plan, endpointKey, activeModelId, openSettings }:
+/** The per-model 5-hour request guardrails the gateway reports for this account. */
+function ActiveUsage({ readUsage, readAccountUsage, readSessionUsage, sessionId, readModels, catalog, t, getLocale, accounts, activeRef, callingRef, sessionNotice, writable, selectAccount, onViewAccount, variant, pillStyle, pillBorder, plan, endpointKey, activeModelId, openSettings }:
   Omit<UsagePillProps, 'directory' | 'settings'> & {
     accounts: readonly KodoAccount[]; activeRef: string; callingRef: string; sessionNotice?: KodoAccountSwitch; writable: boolean
     onViewAccount?: (account?: KodoAccount) => void
@@ -1139,6 +1209,8 @@ function ActiveUsage({ readUsage, readAccountUsage, readModels, catalog, t, getL
               scroll. */}
           {lastRequest ? <p className={css.hint} title={usage.lastRequest?.requestId}>{lastRequest}</p> : null}
         </> : failure || stale ? null : <p className={css.hint}>{t('usageLoading')}</p>}
+        {!sidebar && sessionId && readSessionUsage ? <SessionUsageBlock sessionId={sessionId}
+          readSessionUsage={readSessionUsage} catalog={catalog} endpointKey={endpointKey} t={t} getLocale={getLocale} /> : null}
         {current ? <div className={css.actions}>
           <span className={css.updated}>{t('usageLastUpdated')} {panelDateTime(current.updatedAt, getLocale?.())}</span>
           {!failure ? <button type="button" className={css.refresh} disabled={refreshing}

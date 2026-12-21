@@ -11,10 +11,16 @@ the same releases and are kept in step.
 ### Added
 
 - **Per-model peak, limited-time free and discount pricing**: when the catalog publishes a peak factor (DeepSeek V4.1 Flash: off-peak `$0.15/$0.60`, 2× peak `$0.30/$1.20`), the model list shows a "Peak 2×" chip and the badge tooltip lists both multipliers; the price block shows off-peak and peak rates side by side. Peak hours are Monday–Friday `01:00–04:00` and `06:00–10:00` UTC, and multipliers and estimated requests switch to peak rates during them; weekends and Chinese public holidays (official 2026–2027 calendar) are off-peak all day. `discount_percent` / `list_*` show a discount chip, the discounted rates and the struck-through list price; an unexpired `free_until` shows "Free until {date}" and is treated as a free model until it elapses.
+- **Session usage block**: the composer quota popover now shows a "This session" block with the number of requests this plugin has completed in the open conversation, input/output tokens, cache hit rate and estimated cost. Cost is priced per request from local token counts at published rates, including peak multipliers, long-context tiers, cache writes and free models. The block reads the host's session events, refreshes every 4 seconds while the popover is open and stays hidden until the first metered reply.
 
 ### Changed
 
 - Adapted to DSH 0.3 and pi-ai 1.10.0: the plugin now requires DSH `>=0.3.0-rc.4` and Cordis `~4.2.1`, uses the `TranscriptContext` streaming contract, migrates its tests to the 0.3 session-construction API, and updates the build and licenses for pi-ai 1.10.0.
+
+### Fixed
+
+- An OpenKodo in-stream `model_error` ("The model could not complete this request. Please retry.") is now classified as a retryable server failure instead of a permanent `PI_AI_ERROR`.
+- The default retry wait ceiling is now 300 seconds instead of 30, so upstream `Retry-After` values in the accepted 1–300 second range are honored.
 
 ## [0.8.3] - 2026-12-12
 

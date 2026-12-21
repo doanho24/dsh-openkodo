@@ -154,6 +154,8 @@ Estimates are for planning only, because the real cost depends on each turn's co
 
 Quota stays in view in three places: the quota panel at the foot of the sidebar, the pill at the right of the composer, and the pill's popover.
 
+The composer popover also includes a **This session** block: requests completed by this plugin in the open conversation, input/output tokens, cache hit rate and estimated cost. It is computed from local session token counts at the published rates (per request, so context tiers apply correctly) and refreshes every 4 seconds while the popover is open.
+
 ![Sidebar quota panel with the three windows, the request guardrail and the last request cost](docs/assets/screenshots/06-sidebar-quota.png)
 
 ![Composer quota popover with the three window percentages, their reset times and the last request cost](docs/assets/screenshots/07-composer-quota.png)

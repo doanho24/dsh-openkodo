@@ -4,7 +4,7 @@
  * every page agree on a single injected shape.
  */
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots';
-import type { ConnectionProbeInput, ConnectionProbeResult, KodoAllowances, KodoUsage } from '../../contracts.ts';
+import type { ConnectionProbeInput, ConnectionProbeResult, KodoAllowances, KodoSessionUsage, KodoUsage } from '../../contracts.ts';
 import type { OpenKodoSectionFace, OpenKodoSectionState } from '../controller.ts';
 import type { en } from '../presentation.ts';
 import type { OpenKodoSectionInjected } from '../Section.tsx';
@@ -23,6 +23,8 @@ export interface PageReaders {
     readAccountUsage?: (ref: string, force?: boolean) => Promise<KodoUsage>;
     /** Per-model spend allowances for every tier; absent without the remote. */
     readAllowances?: () => Promise<KodoAllowances>;
+    /** Token usage of this plugin's replies in one DSH session; absent without the remote. */
+    readSessionUsage?: (sessionId: string) => Promise<KodoSessionUsage>;
 }
 /** Static injected face of the page slot: the settings face plus the readers. */
 export interface PageInjected extends OpenKodoSectionInjected {

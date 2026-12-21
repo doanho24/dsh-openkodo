@@ -386,11 +386,13 @@ function isServablePublicRow(row: Record<string, unknown>): boolean {
 /**
  * The wire protocol one model speaks.
  *
- * The public catalog decides: an Anthropic vendor speaks Anthropic Messages, and
- * every other model speaks OpenAI Responses when the catalog says the model
- * supports it — that is the documented default for OpenKodo's OpenAI-compatible
- * models. Chat Completions remains the base every other model uses, and a
- * profile override always wins.
+ * OpenKodo now recommends `openai-completions` as the preferred wire protocol
+ * for all OpenAI-compatible models (per api.openkodo.ai guidance). The public
+ * catalog still advertises `responses` in capabilities, but the adapter must
+ * prefer completions to match the direct provider experience and avoid the
+ * Responses-before-Completions fallback that caused extra 502/400 rejections
+ * on models like `subq-savant-1.4`. Anthropic vendor stays Anthropic Messages,
+ * and a profile override always wins.
  * @param id - model id.
  * @param publicRow - the model's public catalog row, when it has one.
  * @param overrides - per-model protocol overrides from the profile.
@@ -401,7 +403,8 @@ function protocolOf(id: string, publicRow: Record<string, unknown> | undefined,
   const override = overrides?.[id]
   if (override !== undefined && isKodoProtocol(override)) return override
   if (publicRow?.provider === 'anthropic') return 'anthropic-messages'
-  return capabilityList(publicRow).includes('responses') ? 'openai-responses' : 'openai-completions'
+  // Prefer completions per OpenKodo guidance; only use responses when forced by override.
+  return 'openai-completions'
 }
 
 function capabilityList(row: Record<string, unknown> | undefined): string[] {

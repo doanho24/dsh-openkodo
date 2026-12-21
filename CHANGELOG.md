@@ -13,6 +13,7 @@
 ### Changed
 
 - 适配 DSH 0.3 与 pi-ai 1.10.0：插件最低要求 DSH `>=0.3.0-rc.4`、Cordis `~4.2.1`，改用 `TranscriptContext` 流接口；测试迁移到 0.3 的会话构造 API，构建与许可证同步更新到 pi-ai 1.10.0。
+- `README.md` 现在是英文入口，中文版移至 `README.zh.md`；旧的 `README.en.md` 已移除，中文版的最低 DSH 版本同步为 `0.3.0-rc.4`。
 
 ### Fixed
 

@@ -2,13 +2,15 @@
 
 **OpenKodo model access, quota insight and multi-account management** for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness): it connects OpenKodo models to DSH, shows the quota windows inside the conversation, and manages several accounts with failover before output.
 
-[简体中文](README.md) · [Features](#features) · [Quick start](#quick-start) · [Sidebar console](#sidebar-console) · [Quota insight](#quota-insight) · [Multiple accounts and failover](#multiple-accounts-and-failover) · [Coexistence with other plugins](#coexistence-with-other-plugins) · [Settings reference](#settings-reference) · [FAQ](#faq) · [Development and verification](#development-and-verification) · [License](#license)
+[简体中文](README.md) · [Features](#features) · [Quick start](#quick-start) · [Sidebar console](#sidebar-console) · [Quota insight](#quota-insight) · [Multiple accounts and failover](#multiple-accounts-and-failover) · [Coexistence with other plugins](#coexistence-with-other-plugins) · [Settings reference](#settings-reference) · [FAQ](#faq) · [Compatibility](#compatibility) · [Development and verification](#development-and-verification) · [License](#license)
 
+> **Fork notice**: this repository is a fork of [`dsh-opencode-go`](https://github.com/Duskriver/dsh-opencode-go), reworked for OpenKodo and developed independently from it. It is **not** the upstream project: changes, fixes and issues made here belong to this fork, and the original authors (Duskriver and the upstream `dsh-opencode-go` contributors) are credited for the work this project started from. The upstream project keeps its own OpenCode Go support; this fork implements OpenKodo only.
+>
 > **Unofficial third-party plugin**: this project is not affiliated with OpenKodo or DeepSeek, and neither provides support for it.
 >
-> **Derivation**: this project is derived from [`dsh-opencode-go`](https://github.com/Duskriver/dsh-opencode-go) 0.5.4 (MIT, © Duskriver), whose adapter, settings UI and `src/conversion.ts` were themselves derived from DeepSeek Harness (MIT, © DeepSeek). The copyright notices are retained in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This repository implements OpenKodo only; it does not carry the upstream OpenCode Go channel, the free channel or the historical usage dashboard.
+> **Lineage**: the fork's adapter, settings UI and `src/conversion.ts` were originally derived from DeepSeek Harness (MIT, © DeepSeek) through `dsh-opencode-go` 0.5.4 (MIT, © Duskriver). The copyright notices are retained in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Current version `0.8.3`; requires DSH `0.2.1-rc.5` or newer.
+Current version `0.8.3`; requires DSH `0.3.0-rc.4` or newer (Cordis `~4.2.1`).
 
 ![OpenKodo console overview with the three quota windows, service state and model summary](docs/assets/screenshots/01-console-overview.png)
 
@@ -19,6 +21,7 @@ Current version `0.8.3`; requires DSH `0.2.1-rc.5` or newer.
 - **Per-model protocol**: models whose public catalog capabilities include `responses` use OpenAI Responses by default, models whose vendor is Anthropic use Anthropic Messages, and everything else uses OpenAI Chat Completions. If a Responses request is refused before any output (404/405/501, or 400/422 naming an unsupported field or parameter), the plugin retries once on Chat Completions and remembers that model. Override it per model through the `modelProtocols` configuration field.
 - **Quota insight**: rolling 5-hour, 7-day and monthly credit windows plus a per-model 5-hour request guardrail, shown in the composer usage pill, the sidebar quota card and the model picker's request-estimate badge. The collapsed sidebar icon draws one quota bar under the brand mark; its length follows whichever of the 5-hour and 7-day windows allows less, drawn in the danger tone when a window refuses requests.
 - **Per-request credits**: reads the upstream `X-OpenKodo-Credits-Used-Micros` / `X-OpenKodo-Credits-Remaining-Micros` (response headers on non-streaming responses, HTTP trailers on streams), shows what the last request cost in the composer pill popover, the sidebar quota card and the console Overview, and updates the shared-pool balance from that value between quota reads. Trailers are captured through undici's request API because the WHATWG fetch does not expose trailers; setting the configuration field `requestCredits` to `false` turns this off and sends every request through the standard fetch transport.
+- **Price states per model**: the model list and the price details show each model's multiplier, its peak rate beside the off-peak one, a limited-time free window (`free_until`) and a promotional discount (`discount_percent` / list rates).
 - **Remaining-request estimates**: "about X requests left" for three workload profiles (chat / coding / long-context agent), labelled with the limiting window.
 - **Multiple accounts with failover before output**: up to 20 accounts, keys kept by the host credential service, and a backup account tried when a request fails for quota, credential or rate-limit reasons before anything was emitted. The last account switch is shown in the composer pill, the console Overview, the Accounts tab and the sidebar quota card.
 - **Sidebar console (opt-in)**: six tabs — Overview / Accounts / Models / Appearance / Advanced / About — sharing one state with the settings section.
@@ -29,7 +32,7 @@ Current version `0.8.3`; requires DSH `0.2.1-rc.5` or newer.
 
 ### 1. Install the plugin
 
-The repository is public. Pick one of the three ways:
+Pick one of the three ways:
 
 **Option A: install the GitHub Release tarball**
 
@@ -51,7 +54,7 @@ The repository is public. Pick one of the three ways:
 **Option C: install straight from GitHub**
 
 ```sh
-dsh plugin --profile web add github:miluli-web/dsh-openkodo
+dsh plugin --profile web add github:doanho24/dsh-openkodo
 ```
 
 The package ships its built `lib/`, so no install script has to run. If pnpm still asks for an `allowBuilds` entry, add the package name to the profile's `pnpm-workspace.yaml` as it suggests.
@@ -61,7 +64,7 @@ The plugin normally takes effect immediately (a first install activates through 
 ### 2. Add an API key
 
 1. Open **Settings → OpenKodo**. On first run, while nothing is configured, the Accounts card on the **Overview** tab expands automatically.
-2. Click **Add account**, then enter a name and an OpenKodo API key, and pick the plan tier (Go / Pro / Max).
+2. Click **Add account**, then enter a name and an OpenKodo API key, and pick the plan tier (Lite / Go / Pro / Max).
    - The key must start with `ok_live_`; for an account that has no key yet the action is **Configure key** (an account that already has one shows **Replace key**).
    - The key crosses the local browser→Host RPC once and goes straight into the host credential service; the UI never echoes it after saving. The plan tier only backs the on-screen estimates and changes neither the requests nor upstream billing.
 3. *(Optional)* Turn on **Sidebar entry** in Overview to add the OpenKodo console to the DSH sidebar (off by default).
@@ -91,7 +94,7 @@ After **Sidebar entry** (`sidebarEntry`) is turned on in **Settings → OpenKodo
 | --- | --- |
 | **Overview** | The current account's three quota windows, what the last request cost, inline account switching, the "Automatic fallback" switch, a summary of the account fallback chain, the last account switch, the plugin enable switch and shortcuts |
 | **Accounts** | Add, edit and remove accounts, reorder them (order is priority), choose a plan tier per account, read each account's quota and see the last account switch |
-| **Models** | Catalog refresh and source status, search plus filters and sorting, visibility switches, bulk enable/disable with undo, price details, context window / max output / thinking budget overrides and default reasoning effort, the per-model 5-hour request guardrail and the estimated full-capacity request count |
+| **Models** | Catalog refresh and source status, search plus filters and sorting, visibility switches, bulk enable/disable with undo, price details (multiplier, peak/off-peak rates, discounts, free windows), context window / max output / thinking budget overrides and default reasoning effort, the per-model 5-hour request guardrail and the estimated full-capacity request count |
 | **Appearance** | Usage display mode, composer pill style and border switch, sidebar quota switch, model-picker multiplier switch |
 | **Advanced** | Gateway address, HTTP(S)/SOCKS5 proxy, catalog refresh and the three timeouts, request retry policy, image budgets |
 | **About** | Version, package name, minimum host version, sidebar slot status, diagnostics and documentation links |
@@ -112,7 +115,7 @@ Select a model under **Models** and choose a **Default reasoning effort**. Optio
 
 A session selection, including Off, takes priority. Choose Default in the session to follow the model setting again. Choose Unspecified in the model settings to use the gateway default. If a protocol or output limit change makes a saved choice unavailable, the plugin warns you, keeps the setting and uses the gateway default for that request.
 
-For example, set `modelLimits.<model ID>.defaultReasoningEffort` to `high`. A custom value such as `budget:4096` requires `4096` in the same model’s `thinkingBudgets`. Omit the field to inherit a profile setting or use `null` to clear it.
+For example, set `modelLimits.<model ID>.defaultReasoningEffort` to `high`. A custom value such as `budget:4096` requires `4096` in the same model's `thinkingBudgets`. Omit the field to inherit a profile setting or use `null` to clear it.
 
 ![Console model management and capacity overrides](docs/assets/screenshots/03-console-models.png)
 
@@ -168,7 +171,7 @@ Quota stays in view in three places: the quota panel at the foot of the sidebar,
 
 ## Coexistence with other plugins
 
-With this plugin and `dsh-opencode-go` installed at the same time, neither overrides the other:
+With this fork and the upstream `dsh-opencode-go` plugin installed at the same time, neither overrides the other:
 
 - Each registers its own settings section, sidebar row, composer usage pill and sidebar quota card; their order is fixed and does not depend on which plugin loaded first.
 - The model-picker label slot has a single occupant: one plugin renders its own label, while the other plugin's badge still appears through the host model catalog's `badge` field, without that plugin's own tooltip.
@@ -187,7 +190,7 @@ The fields below are the plugin's configuration (the `config` of a profile patch
 | `showModelBadge` | `true` | Whether the model picker publishes the request-estimate badge |
 | `usagePillStyle` | `badge` | Pill style: `badge` / `concentric` / `fill` / `bars` / `rings` |
 | `usagePillBorder` | `true` | Whether the pill draws an outer border and background |
-| `kodoPlan` | `go` | Default plan tier used for estimates: `go` / `pro` / `max` |
+| `kodoPlan` | `go` | Default plan tier used for estimates: `lite` / `go` / `pro` / `max` |
 | `apiKeyEnv` | `OPENKODO_API_KEY` | Credential reference of the current account (an environment variable name) |
 | `accounts` | `null` | Account list: `id` / `name` / `apiKeyEnv` / `plan`, at most 20 entries |
 | `autoSwitch` | `false` | Try backup accounts before output |
@@ -232,6 +235,9 @@ The plugin honours the upstream `Retry-After` (clamped to 1–300 seconds), and 
 **Q: One model keeps failing with `503 provider_not_configured`.**
 The gateway lists a model before the upstream provider behind it is wired up (Anthropic models, for instance, while that provider is not enabled on the OpenKodo side). It is neither your key nor your quota: switching accounts or waiting will not change it. The plugin records that refusal per model — the Models tab marks the row **Not serving**, shows the status and upstream reason in the detail pane, and locks its switch — and classifies the response as `MODEL_UNSUPPORTED` so it never enters the retry queue. Pick another model until the provider is enabled.
 
+**Q: A request failed with `502` and a Cloudflare `origin_bad_gateway` message.**
+That is an outage on OpenKodo's side: Cloudflare reached the gateway but its origin answered with an error. The plugin treats every 5xx as a retryable `SERVER` failure and summarises the gateway's own report (the zone, the `retry after` seconds and the ray id). Retry after the stated delay; if it persists, quote the ray id to OpenKodo support. It is not caused by your key, your account or this plugin.
+
 **Q: A long conversation occasionally fails with 400.**
 Usually the context plus the output budget exceeds the model's context window. Run `/compact` in the conversation, or lower that model's Max output on the **Models** tab.
 
@@ -247,20 +253,21 @@ The plugin reads the upstream `X-OpenKodo-Credits-Used-Micros` / `X-OpenKodo-Cre
 **Q: Can the usage endpoint change my subscription or billing?**
 No. `GET /api/plugin/usage` is read-only, and the plugin never creates, modifies or revokes keys.
 
-### Compatibility
+## Compatibility
 
-The package declares `engines.dsh >=0.2.1-rc.5`. CI's `compat` job retargets the dependencies onto each published line and runs the full suite against it:
+This fork targets the DSH 0.3 line and the pi-ai 1.9+ provider contract:
 
-| Line | DSH | Cordis |
-| --- | --- | --- |
-| Baseline | `0.2.1-rc.5` | `4.0.5` |
-| Current desktop runtime | `0.2.2-rc.5` | `4.1.0` |
+| Component | Version |
+| --- | --- |
+| `engines.dsh` | `>=0.3.0-rc.4` |
+| Cordis (peer) | `~4.2.1` |
+| pi-ai (through the `openkodo-pi-ai` alias) | `1.10.0` |
 
-`scripts/retarget.mjs` rewrites the devDependencies; peer ranges stay put, because they describe what the plugin accepts rather than what CI installed. The known Host-internal differences are recorded in `tests/compat.spec.ts` and surface as skips in the log instead of being silently hidden.
+The development dependencies are pinned to DSH `0.3.0-rc.4` and Cordis `4.2.1`, matching what the desktop runtime ships. Host-internal differences this package knows about are recorded in `tests/compat.spec.ts`; `scripts/retarget.mjs` can point a checkout at another published line without committing that change.
 
 ## Development and verification
 
-Node.js `^22.19.0 || >=24.0.0` is required; development dependencies are pinned to DSH `0.2.1-rc.5` and Cordis `4.0.5`.
+Node.js `^22.19.0 || >=24.0.0` is required; development dependencies are pinned to DSH `0.3.0-rc.4` and Cordis `4.2.1`.
 
 ```sh
 npm ci
@@ -270,7 +277,7 @@ npm run compile        # rebuild lib/ (must be committed)
 npm run check:dist     # compare the committed lib/ with a fresh rebuild
 npm run pack:release   # pack and verify the root dsh-openkodo-<version>.tgz
 npm run check:pack
-npm run verify         # typecheck + check:hygiene + test:ci + verify:installed
+npm run verify         # typecheck + check:hygiene + test:ci + verify:installed + check:index
 ```
 
 Release flow: change the sources → `npm run compile` → commit `lib/` → `npm run pack:release` → commit the tarball → tag `vX.Y.Z` → publish the GitHub Release (`release.yml` re-verifies and uploads the tarball to that release). The repository layout, test strategy and further notes are in [docs/development.md](docs/development.md).

@@ -126,6 +126,19 @@ describe('peak windows and promotional states', () => {
     expect(isPeakTime(Number.NaN)).toBe(false)
   })
 
+  it('treats Chinese public holidays as off-peak all day, including weekdays inside a holiday span', () => {
+    const holidayPeakHours = [
+      Date.UTC(2026, 9, 1, 2, 0), // National Day, Thursday
+      Date.UTC(2027, 1, 8, 7, 0), // Spring Festival, Monday
+      Date.UTC(2027, 4, 4, 2, 0), // Labour Day, Tuesday
+    ]
+    for (const at of holidayPeakHours) expect(isPeakTime(at)).toBe(false)
+    expect(isPeakTime(Date.UTC(2027, 1, 15, 2, 0))).toBe(true) // Monday after Spring Festival
+    expect(isPeakTime(Date.UTC(2027, 9, 8, 2, 0))).toBe(true) // Friday after National Day
+    expect(isPeakTime(Date.UTC(2027, 9, 9, 2, 0))).toBe(false) // make-up Saturday stays off-peak
+    expect(isPeakTime(Number.MAX_VALUE)).toBe(false)
+  })
+
   it('exposes the peak rates beside the off-peak standard rates', () => {
     const price = readModelCost(publicRow({
       input_price_micros_per_mtok: 300_000, output_price_micros_per_mtok: 1_200_000,

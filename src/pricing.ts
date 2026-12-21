@@ -7,6 +7,36 @@ const MICROS_PER_DOLLAR = 1_000_000
 /** Published DeepSeek peak windows on OpenKodo: weekdays 01:00–04:00 and 06:00–10:00 UTC. */
 const PEAK_WINDOWS_UTC_MINUTES: readonly (readonly [number, number])[] = [[60, 240], [360, 600]]
 
+/**
+ * Weekday days off announced by China's State Council for 2026–2027, as
+ * Beijing calendar dates. Weekends are already off-peak, including make-up
+ * working weekends such as 2026-01-04 and 2027-10-09.
+ *
+ * 2026: New Year Jan 1–3; Spring Festival Feb 15–23; Qingming Apr 4–6;
+ * Labour Day May 1–5; Dragon Boat Jun 19–21; Mid-Autumn Sep 25–27; National
+ * Day Oct 1–7. 2027: New Year Jan 1–3; Spring Festival Feb 5–13; Qingming
+ * Apr 3–5; Labour Day May 1–5; Dragon Boat Jun 9; Mid-Autumn Sep 15;
+ * National Day Oct 1–7.
+ * ponytail: dates are annual government notices, not a lunar-calendar
+ * library; add 2028 from the next State Council notice before January 2028.
+ */
+const CHINESE_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '2026-01-01', '2026-01-02',
+  '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-02-20', '2026-02-23',
+  '2026-04-06',
+  '2026-05-01', '2026-05-04', '2026-05-05',
+  '2026-06-19',
+  '2026-09-25',
+  '2026-10-01', '2026-10-02', '2026-10-05', '2026-10-06', '2026-10-07',
+  '2027-01-01',
+  '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-02-12',
+  '2027-04-05',
+  '2027-05-03', '2027-05-04', '2027-05-05',
+  '2027-06-09',
+  '2027-09-15',
+  '2027-10-01', '2027-10-04', '2027-10-05', '2027-10-06', '2027-10-07',
+])
+
 function micros(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 }
@@ -70,15 +100,18 @@ export function isCurrentlyFree(price: KodoModelPrice | undefined, nowMs = Date.
 
 /**
  * Whether `nowMs` falls inside OpenKodo's published DeepSeek peak windows:
- * Monday–Friday 01:00–04:00 and 06:00–10:00 UTC. Weekends are off-peak all day.
- * ponytail: Chinese public holidays are not modelled; a weekday holiday can read
- * as peak until a holiday calendar is published alongside the tariff.
+ * Monday–Friday 01:00–04:00 and 06:00–10:00 UTC. Weekends and Chinese public
+ * holidays are off-peak all day.
  */
 export function isPeakTime(nowMs: number = Date.now()): boolean {
   if (!Number.isFinite(nowMs)) return false
   const at = new Date(nowMs)
+  if (!Number.isFinite(at.getTime())) return false
   const day = at.getUTCDay()
   if (day === 0 || day === 6) return false
+  // Peak windows run 09:00–12:00 and 14:00–18:00 Beijing time, so the UTC and
+  // Beijing dates coincide whenever a holiday could suppress peak pricing.
+  if (CHINESE_PUBLIC_HOLIDAYS.has(at.toISOString().slice(0, 10))) return false
   const minute = at.getUTCHours() * 60 + at.getUTCMinutes()
   return PEAK_WINDOWS_UTC_MINUTES.some(([start, end]) => minute >= start && minute < end)
 }

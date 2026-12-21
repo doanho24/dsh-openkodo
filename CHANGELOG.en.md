@@ -10,7 +10,7 @@ the same releases and are kept in step.
 
 ### Added
 
-- **Per-model peak, limited-time free and discount pricing**: when the catalog publishes a peak factor (DeepSeek V4.1 Flash: off-peak `$0.15/$0.60`, 2× peak `$0.30/$1.20`), the model list shows a "Peak 2×" chip and the badge tooltip lists both multipliers; the price block shows off-peak and peak rates side by side. Peak hours are Monday–Friday `01:00–04:00` and `06:00–10:00` UTC, and multipliers and estimated requests switch to peak rates during them. `discount_percent` / `list_*` show a discount chip, the discounted rates and the struck-through list price; an unexpired `free_until` shows "Free until {date}" and is treated as a free model until it elapses.
+- **Per-model peak, limited-time free and discount pricing**: when the catalog publishes a peak factor (DeepSeek V4.1 Flash: off-peak `$0.15/$0.60`, 2× peak `$0.30/$1.20`), the model list shows a "Peak 2×" chip and the badge tooltip lists both multipliers; the price block shows off-peak and peak rates side by side. Peak hours are Monday–Friday `01:00–04:00` and `06:00–10:00` UTC, and multipliers and estimated requests switch to peak rates during them; weekends and Chinese public holidays (official 2026–2027 calendar) are off-peak all day. `discount_percent` / `list_*` show a discount chip, the discounted rates and the struck-through list price; an unexpired `free_until` shows "Free until {date}" and is treated as a free model until it elapses.
 
 ### Changed
 

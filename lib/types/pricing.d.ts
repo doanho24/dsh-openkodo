@@ -22,9 +22,8 @@ export declare function freeUntilMs(price: KodoModelPrice | undefined): number |
 export declare function isCurrentlyFree(price: KodoModelPrice | undefined, nowMs?: number): boolean;
 /**
  * Whether `nowMs` falls inside OpenKodo's published DeepSeek peak windows:
- * Monday–Friday 01:00–04:00 and 06:00–10:00 UTC. Weekends are off-peak all day.
- * ponytail: Chinese public holidays are not modelled; a weekday holiday can read
- * as peak until a holiday calendar is published alongside the tariff.
+ * Monday–Friday 01:00–04:00 and 06:00–10:00 UTC. Weekends and Chinese public
+ * holidays are off-peak all day.
  */
 export declare function isPeakTime(nowMs?: number): boolean;
 /** A tariff's rates, without the metadata fields that describe promotions or tiers. */

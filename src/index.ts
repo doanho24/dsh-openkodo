@@ -400,5 +400,8 @@ export function registerKodoRemotes(ctx: Context): void {
 }
 
 function isOfficialEndpoint(raw: string | undefined): boolean {
-  try { return raw !== undefined && new URL(raw).hostname === 'api.openkodo.dev' } catch { return false }
+  try {
+    if (raw === undefined) return false
+    return ['api.openkodo.ai', 'api.openkodo.dev'].includes(new URL(raw).hostname)
+  } catch { return false }
 }

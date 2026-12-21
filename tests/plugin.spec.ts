@@ -168,6 +168,20 @@ describe('route lifecycle', () => {
       await ctx.fiber.dispose()
     })
 
+    it('accepts the canonical api.openkodo.ai endpoint for discovery', async () => {
+      vi.stubEnv('OPENKODO_API_KEY', 'test-key')
+      const gateway = await mockGateway()
+      gateway.setListings(fullLiveListing())
+      const ctx = new Context()
+      await ctx.plugin(LlmRuntime)
+      apply(ctx, configOf(gateway.baseURL))
+
+      const models = await ctx.llm.discoverModels('llm-openkodo', { baseURL: 'https://api.openkodo.ai/v1' })
+
+      expect(models.map(model => model.id)).toContain('deepseek-v4.1-flash')
+      await ctx.fiber.dispose()
+    })
+
     it('keeps discovery working when another adapter family owns the route', async () => {
       vi.stubEnv('OPENKODO_API_KEY', 'test-key')
       const gateway = await mockGateway()

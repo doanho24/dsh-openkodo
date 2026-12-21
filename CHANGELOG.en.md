@@ -21,6 +21,7 @@ the same releases and are kept in step.
 
 - An OpenKodo in-stream `model_error` ("The model could not complete this request. Please retry.") is now classified as a retryable server failure instead of a permanent `PI_AI_ERROR`.
 - The default retry wait ceiling is now 300 seconds instead of 30, so upstream `Retry-After` values in the accepted 1–300 second range are honored.
+- The default gateway is now the canonical `https://api.openkodo.ai/v1`, avoiding connection resets and timeouts seen on the older `api.openkodo.dev` domain; the old domain is still accepted for manual model discovery.
 
 ## [0.8.3] - 2026-12-12
 

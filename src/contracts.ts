@@ -13,7 +13,7 @@ export const SDK_PROVIDER_ID = 'openkodo'
  * the same origin without the trailing `/v1`, and the plugin usage endpoint on
  * the origin itself.
  */
-export const DEFAULT_BASE_URL = 'https://api.openkodo.dev/v1'
+export const DEFAULT_BASE_URL = 'https://api.openkodo.ai/v1'
 
 /** Settings namespace this plugin installs and the Web page edits. */
 export const SETTINGS_NAMESPACE = 'llm-openkodo'

@@ -196,7 +196,7 @@ The fields below are the plugin's configuration (the `config` of a profile patch
 | `apiKeyEnv` | `OPENKODO_API_KEY` | Credential reference of the current account (an environment variable name) |
 | `accounts` | `null` | Account list: `id` / `name` / `apiKeyEnv` / `plan`, at most 20 entries |
 | `autoSwitch` | `false` | Try backup accounts before output |
-| `baseURL` | `https://api.openkodo.dev/v1` | OpenAI-compatible gateway base; usage and the public catalog live on the same origin |
+| `baseURL` | `https://api.openkodo.ai/v1` | OpenAI-compatible gateway base; usage and the public catalog live on the same origin |
 | `proxyURL` | `''` | HTTP / HTTPS / SOCKS5 proxy address |
 | `refreshMinutes` | `60` | Model catalog lifetime in minutes |
 | `streamIdleTimeoutMs` | `300000` | Largest idle gap allowed between stream events |

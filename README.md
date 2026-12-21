@@ -193,7 +193,7 @@ dsh plugin --profile web remove dsh-openkodo
 | `apiKeyEnv` | `OPENKODO_API_KEY` | 当前账号的凭据引用（环境变量名） |
 | `accounts` | `null` | 账号列表：`id` / `name` / `apiKeyEnv` / `plan`，最多 20 个 |
 | `autoSwitch` | `false` | 出词前自动使用备用账号 |
-| `baseURL` | `https://api.openkodo.dev/v1` | OpenAI 兼容网关地址；额度与公开目录位于同一 origin |
+| `baseURL` | `https://api.openkodo.ai/v1` | OpenAI 兼容网关地址；额度与公开目录位于同一 origin |
 | `proxyURL` | `''` | HTTP / HTTPS / SOCKS5 代理地址 |
 | `refreshMinutes` | `60` | 模型目录缓存有效期（分钟） |
 | `streamIdleTimeoutMs` | `300000` | 流式响应允许的最大空闲间隔 |

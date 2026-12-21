@@ -16,7 +16,7 @@
  */
 import { readFileSync } from 'node:fs'
 
-const ENDPOINT = process.env.OPENKODO_PLANS_URL ?? 'https://api.openkodo.dev/api/public/plans'
+const ENDPOINT = process.env.OPENKODO_PLANS_URL ?? 'https://api.openkodo.ai/api/public/plans'
 
 /** The table as `src/contracts.ts` declares it, read without importing the plugin. */
 function declaredPlans() {

@@ -839,7 +839,7 @@ describe('settings RPC and lifecycle', () => {
   })
 
   it('defaults the gateway URL to the published OpenKodo base', () => {
-    expect(PlainConfig({})).toMatchObject({ baseURL: DEFAULT_BASE_URL })
+    expect(PlainConfig({})).toMatchObject({ baseURL: 'https://api.openkodo.ai/v1' })
   })
 
   it('probes both endpoints safely without leaking proxy credentials', async () => {

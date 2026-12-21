@@ -18,6 +18,7 @@
 
 - 将 OpenKodo 流内 `model_error`（“The model could not complete this request. Please retry.”）识别为可重试的服务器错误，不再当作永久 `PI_AI_ERROR`。
 - 默认重试等待上限从 30 秒提高到 300 秒，以遵循上游 `Retry-After` 的 1–300 秒范围。
+- 默认网关地址改为官方 `https://api.openkodo.ai/v1`，避免旧 `api.openkodo.dev` 域名上的长流连接重置与超时；手动填写旧域名仍可用于模型发现。
 
 ## [0.8.3] - 2026-12-12
 

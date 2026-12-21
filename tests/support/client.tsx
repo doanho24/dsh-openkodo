@@ -21,7 +21,7 @@ beforeEach(() => {
     disconnect() {}
   })
 })
-afterEach(() => { cleanup(); localStorage.clear() })
+afterEach(() => { cleanup() })
 
 export function bindSnapshotSelector<T>(source: HostObservable<T>): SnapshotSelectorHook<T> {
   return function useSnapshotSelector<R>(selector: (snapshot: T) => R): R {

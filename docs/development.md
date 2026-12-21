@@ -53,14 +53,14 @@ scripts/
 ├── check-source.mjs              source hygiene gate
 ├── installed-smoke.mjs           real Loader mount against a loopback OpenKodo mock
 ├── pack-release.mjs              the single tracked release tarball
-└── licenses/pi-1.5.0-LICENSE     upstream pi license used when a package omits its own
+└── licenses/pi-1.10.0-LICENSE     upstream pi license used when a package omits its own
 ```
 
 ### Build details
 
-- **Host bundle**: esbuild bundles `src/index.ts` as Node ESM with splitting, keeping `@deepseek-ai/*`, `undici`, `openai` and `@anthropic-ai/sdk` external. The pi-ai SDK is bundled from the `openkodo-pi-ai` alias (`@earendil-works/pi-ai@1.5.0`).
+- **Host bundle**: esbuild bundles `src/index.ts` as Node ESM with splitting, keeping `@deepseek-ai/*`, `undici`, `openai` and `@anthropic-ai/sdk` external. The pi-ai SDK is bundled from the `openkodo-pi-ai` alias (`@earendil-works/pi-ai@1.10.0`).
 - **Declarations**: `tsc` emits both projects into `lib/types`, then rollup inlines the bundled SDK types into `lib/types/sdk-types.d.ts` so consumers never need pi-ai installed.
-- **Vendor licenses**: every package retained in the host bundle contributes its license to `lib/vendor-licenses.txt`; the pi packages fall back to `scripts/licenses/pi-1.5.0-LICENSE`, and `data-uri-to-buffer` is read from its published README.
+- **Vendor licenses**: every package retained in the host bundle contributes its license to `lib/vendor-licenses.txt`; the pi packages fall back to `scripts/licenses/pi-1.10.0-LICENSE`, and `data-uri-to-buffer` is read from its published README.
 - **Client factory**: esbuild emits a minified CJS bundle wrapped in `window.__ModuleLoader__.load({ id: <package name>, … })`; CSS modules are compiled with lightningcss. The external allow-list is `react`, `react/jsx-runtime`, `@deepseek-ai/cordis`, `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-slots` and `@deepseek-ai/dsh-client-ui-primitives`; any other external import fails the build.
 - **`lib/build-info.json`** records the package version, both external lists and the SDK version. It deliberately stores no git revision, so `check:dist` can rebuild before the release commit and again from the committed tree.
 - **Client CSS** may only use `--kodo-*` custom properties derived from host `--dsw-alias-*` tokens (the host tokens themselves live in `presentation.ts`), no `!important`, and no `:global()` selector that reaches host hash classes. `check:hygiene` enforces this.

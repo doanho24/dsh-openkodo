@@ -3,6 +3,12 @@
 本文件记录 dsh-openkodo 的显著变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Changed
+
+- 适配 DSH 0.3 与 pi-ai 1.10.0：插件最低要求 DSH `>=0.3.0-rc.4`、Cordis `~4.2.1`，改用 `TranscriptContext` 流接口；测试迁移到 0.3 的会话构造 API，构建与许可证同步更新到 pi-ai 1.10.0。
+
 ## [0.8.3] - 2026-12-12
 
 ### Added

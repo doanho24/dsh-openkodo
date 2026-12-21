@@ -865,8 +865,9 @@ loaderSuites('profile forms and live configuration', () => {  it('defaults the a
       configuration: () => [{ entry, inherited: {}, override: structuredClone(entry.options.config) }],
       edit: async (_entry: unknown, change: (current: Record<string, unknown>, inherited: Record<string, unknown>) => unknown) => {
         const next = change(structuredClone(entry.options.config ?? {}), {})
-        const validated = fiber.ctx.waterfall(fiber, 'internal/config', next, () => next)
-        await entry.update({ config: validated as object })
+        // Like the real config editor: validate the candidate, commit the raw config.
+        fiber.resolveConfig(next)
+        await entry.update({ config: next })
       },
     } as never)
     await ctx.plugin(SettingsForms)
@@ -1011,29 +1012,28 @@ loaderSuites('profile forms and live configuration', () => {  it('defaults the a
 
   it('declares the current host baseline and retains both published entry exports', async () => {
     const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-    for (const version of ['0.2.1-rc.4', '0.2.0', '0.1.6']) expect(satisfies(version, pkg.engines.dsh, { includePrerelease: true })).toBe(false)
-    for (const version of ['0.2.1-rc.5', '0.2.1', '0.3.0']) expect(satisfies(version, pkg.engines.dsh, { includePrerelease: true })).toBe(true)
-    expect(satisfies('4.0.5', pkg.peerDependencies['@deepseek-ai/cordis'])).toBe(true)
-    expect(satisfies('4.1.0', pkg.peerDependencies['@deepseek-ai/cordis'])).toBe(true)
-    expect(satisfies('4.0.4', pkg.peerDependencies['@deepseek-ai/cordis'])).toBe(false)
+    for (const version of ['0.3.0-rc.3', '0.3.0-0', '0.2.3', '0.2.1-rc.5']) expect(satisfies(version, pkg.engines.dsh, { includePrerelease: true })).toBe(false)
+    for (const version of ['0.3.0-rc.4', '0.3.0-rc.5', '0.3.0', '0.3.1']) expect(satisfies(version, pkg.engines.dsh, { includePrerelease: true })).toBe(true)
+    expect(satisfies('4.2.1', pkg.peerDependencies['@deepseek-ai/cordis'])).toBe(true)
+    expect(satisfies('4.2.9', pkg.peerDependencies['@deepseek-ai/cordis'])).toBe(true)
+    expect(satisfies('4.1.0', pkg.peerDependencies['@deepseek-ai/cordis'])).toBe(false)
+    expect(satisfies('4.3.0', pkg.peerDependencies['@deepseek-ai/cordis'])).toBe(false)
     expect(pkg.name).toBe('dsh-openkodo')
-    expect(pkg.devDependencies['openkodo-pi-ai']).toBe('npm:@earendil-works/pi-ai@1.5.0')
+    expect(pkg.devDependencies['openkodo-pi-ai']).toBe('npm:@earendil-works/pi-ai@1.10.0')
   })
 
   // node-semver only lets a prerelease satisfy a range when some comparator on
-  // the same major.minor.patch tuple carries a prerelease tag. A plain
-  // `>=0.2.1-rc.5` therefore excludes every 0.2.2-rc.* build even though it
-  // reads as an open floor, which is the silent ERESOLVE the host plugins are
-  // told to avoid. The Host peers must cover each prerelease tuple they claim.
+  // the same major.minor.patch tuple carries a prerelease tag. The Host peers
+  // must cover each prerelease tuple they claim.
   it('lets every host prerelease the peers accept reach the range', async () => {
     const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
     const peers = Object.entries(pkg.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh'))
     expect(peers.length).toBeGreaterThan(0)
     for (const [name, range] of peers) {
-      for (const version of ['0.2.1-rc.5', '0.2.2-rc.1', '0.2.2-rc.5', '0.2.2']) {
+      for (const version of ['0.3.0-rc.4', '0.3.0-rc.5', '0.3.0', '0.3.1']) {
         expect([name, version, satisfies(version, range)]).toEqual([name, version, true])
       }
-      for (const version of ['0.2.0', '0.2.1-rc.4']) {
+      for (const version of ['0.3.0-rc.3', '0.2.3', '0.2.1-rc.5']) {
         expect([name, version, satisfies(version, range)]).toEqual([name, version, false])
       }
     }

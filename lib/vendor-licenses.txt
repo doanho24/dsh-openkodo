@@ -1,4 +1,4 @@
-@earendil-works/pi-schema@1.5.0
+@earendil-works/pi-schema@1.10.0
 
 MIT License
 
@@ -50,7 +50,7 @@ THE SOFTWARE.
 
 ---
 
-@earendil-works/pi-telemetry@1.5.0
+@earendil-works/pi-telemetry@1.10.0
 
 MIT License
 
@@ -76,7 +76,7 @@ SOFTWARE.
 
 ---
 
-@earendil-works/pi-ai@1.5.0
+@earendil-works/pi-ai@1.10.0
 
 MIT License
 

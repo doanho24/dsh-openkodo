@@ -68,7 +68,9 @@ const versions = (() => {
       if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) continue
       const commit = execFileSync('git', ['-C', root, 'rev-list', '-n', '1', tag], { encoding: 'utf8' }).trim()
       const published = Number(execFileSync('git', ['-C', root, 'log', '-1', '--format=%ct', tag], { encoding: 'utf8' }).trim())
-      list.push({ version, publishTimestamp: published, source: { type: 'git', url: repositoryUrl(), commit }, engines: { dsh: pkg.engines?.dsh } })
+      // Each release advertises the range its own tag declared, not the working tree's.
+      const tagged = JSON.parse(execFileSync('git', ['-C', root, 'show', `${tag}:package.json`], { encoding: 'utf8' }))
+      list.push({ version, publishTimestamp: published, source: { type: 'git', url: repositoryUrl(), commit }, engines: { dsh: tagged.engines?.dsh } })
     }
   } catch { /* not a git checkout: fall back to the version in package.json */ }
   // A shallow checkout has no tags, so the index cannot be reproduced there.

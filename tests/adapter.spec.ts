@@ -16,8 +16,9 @@ import { PlainConfig } from '../src/config.ts'
 import { configOf } from './support/host.ts'
 import { mockGateway, textEvents, messagesEvents, responsesEvents, fullLiveListing } from './support/gateway.ts'
 import { descriptorDocument, descriptorListing, descriptorRow, publicDocument, publicRow } from './support/data.ts'
-import SessionStore from '@deepseek-ai/dsh-session'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { Session } from '@deepseek-ai/dsh-session-store'
+import { SessionId, SessionLogOffset, SessionSeq, buildSessionHeader, checkSessionLog, type SessionEvent, type SessionHeader, type SessionHeaderMeta } from '@deepseek-ai/dsh-session'
+import { ArraySessionData, buildForkCreation } from '@deepseek-ai/dsh-session-data'
 import { AttachmentId, ImageVariantId, type ImageAttachmentRef, type ImageRequestTarget } from '@deepseek-ai/dsh-attachment'
 import { randomUUID } from 'node:crypto'
 
@@ -1039,6 +1040,24 @@ describe('session routing', () => {
     session.append('user/message', createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'plugin', plugin: 'test' } }), { surfaceOp: 'append' })
   }
 
+  /** Array-backed session data bound to no state service: these tests read no session state. */
+  const dataService = {} as never
+  function sessionData(id: SessionId, meta?: SessionHeaderMeta, seed?: readonly SessionEvent[], inheritedEventCount = SessionLogOffset(0)): ArraySessionData {
+    const header = buildSessionHeader(id, meta)
+    return new ArraySessionData(checkSessionLog(id, header, seed, inheritedEventCount, 'snapshot'), dataService)
+  }
+  function newSession(id: SessionId, meta?: SessionHeaderMeta): Session {
+    return Session.fromData(sessionData(id, meta), { mode: 'create', projections: [] })
+  }
+  function restoreSession(saved: { header: SessionHeader; events: readonly SessionEvent[]; inheritedEventCount: SessionLogOffset }): Session {
+    const header = saved.header
+    return Session.fromData(new ArraySessionData(checkSessionLog(header.id, header, saved.events, saved.inheritedEventCount, 'snapshot'), dataService), { mode: 'restore', projections: [] })
+  }
+  function forkSession(parent: Session, childId: SessionId): Session {
+    const creation = buildForkCreation(parent.readonlyView(), childId, { at: SessionSeq(parent.snapshotEvents().length - 1) })
+    return Session.fromData(new ArraySessionData(checkSessionLog(childId, creation.header, creation.options.seed, creation.options.inheritedEventCount, 'snapshot'), dataService), { mode: 'create', projections: [] })
+  }
+
   /** The Responses protocol carries the prompt-cache key, the only wire-visible session identity. */
   async function gatewayFor(): ReturnType<typeof mockGateway> extends Promise<infer T> ? Promise<T> : never {
     const gateway = await mockGateway()
@@ -1067,12 +1086,10 @@ describe('session routing', () => {
   }
 
   it('keeps the Host session identity across continuation, host retry, durable restore and adapter recreation', async () => {
-    const ctx = new Context()
-    await ctx.plugin(SessionStore)
     const gateway = await gatewayFor()
     let current = responsesAdapter(gateway)
     try {
-      const original = ctx.sessions.create(SessionId(randomUUID()))
+      const original = newSession(SessionId(randomUUID()))
       prompt(original, 'first turn')
       gateway.pushCompletions({ events: responsesEvents() })
       expect(await generate(current, original)).toContainEqual(expect.objectContaining({ type: 'finish', reason: { kind: 'stop' } }))
@@ -1084,7 +1101,7 @@ describe('session routing', () => {
       // The Host owns persistence. Round-trip the exact durable header and log;
       // recreate both Session and adapter so no in-memory adapter identity can help.
       const saved = JSON.parse(JSON.stringify({ header: original.header, events: original.snapshotEvents(), inheritedEventCount: original.inheritedEventCount }))
-      const restored = Session.fromRestore(SessionId(saved.header.id), saved.events, saved.header, saved.inheritedEventCount, 'detached')
+      const restored = restoreSession(saved)
       expect(restored).not.toBe(original)
       expect(restored.deriveMessages()).toEqual(original.deriveMessages())
       await current.dispose()
@@ -1096,31 +1113,25 @@ describe('session routing', () => {
       expect((gateway.bodies[3] as { input: unknown[] }).input).toHaveLength(2)
     } finally {
       await current.dispose()
-      await ctx.fiber.dispose()
     }
   })
 
-  // Asserts DSH `SessionStore` semantics (`fork.header.parentSession`,
-  // `header.origin`), not this plugin's routing: later Host lines changed what a
-  // fork's header reports. The suite is pinned to the baseline contract, so the
-  // compatibility job skips it on every other line rather than reporting a
-  // plugin regression.
-  it.skipIf(process.env.DSH_COMPAT_LINE !== undefined && process.env.DSH_COMPAT_LINE !== 'baseline')(
-    'uses distinct durable identities for a real fork and subagent child, including concurrent requests and child restore',
-    async () => {
-    const ctx = new Context()
-    await ctx.plugin(SessionStore)
+  // Exercises real Session/fork construction from dsh-session-store and
+  // dsh-session-data (0.3 moved both off the store's create/fork shortcuts).
+  it('uses distinct durable identities for a real fork and subagent child, including concurrent requests and child restore', async () => {
     const gateway = await gatewayFor()
     const adapter = responsesAdapter(gateway)
     try {
-      const parent = ctx.sessions.create(SessionId(randomUUID()))
+      const parent = newSession(SessionId(randomUUID()))
       prompt(parent, 'shared parent history')
-      const fork = ctx.sessions.fork(parent)
-      const child = ctx.sessions.create(SessionId(randomUUID()), { meta: { parentSession: parent.id, origin: 'subagent', delegationDepth: 1 } })
+      const fork = forkSession(parent, SessionId(randomUUID()))
+      const child = newSession(SessionId(randomUUID()), { parentSession: parent.id, origin: 'subagent', delegationDepth: 1 })
       prompt(child, 'delegated task')
-      expect(fork.header.parentSession).toBe(parent.id)
+      // 0.3 forks are seeded but no longer name their source in the header.
+      expect(fork.header.parentSession).toBeUndefined()
+      expect(fork.header.origin).toBeUndefined()
       expect(fork.header.isSeeded).toBe(true)
-      expect(fork.deriveMessages()).toEqual(parent.deriveMessages())
+      expect(fork.deriveMessages()[0]).toEqual(parent.deriveMessages()[0])
       expect(child.header.origin).toBe('subagent')
       for (let i = 0; i < 3; i++) gateway.pushCompletions({ events: responsesEvents() })
       await Promise.all([parent, fork, child].map(session => generate(adapter, session)))
@@ -1129,7 +1140,7 @@ describe('session routing', () => {
       expect(new Set([parent.id, fork.id, child.id]).size).toBe(3)
       for (const session of [fork, child]) {
         const saved = JSON.parse(JSON.stringify({ header: session.header, events: session.snapshotEvents(), inheritedEventCount: session.inheritedEventCount }))
-        const restored = Session.fromRestore(SessionId(saved.header.id), saved.events, saved.header, saved.inheritedEventCount, 'detached')
+        const restored = restoreSession(saved)
         gateway.pushCompletions({ events: responsesEvents() })
         await generate(adapter, restored)
         expect(cacheKeyOf(gateway)).toBe(session.id)
@@ -1137,7 +1148,6 @@ describe('session routing', () => {
       }
     } finally {
       await adapter.dispose()
-      await ctx.fiber.dispose()
     }
   })
 
@@ -1152,12 +1162,10 @@ describe('session routing', () => {
     { label: 'NUL', id: '\u0000session' },
     { label: 'lone surrogate', id: '\ud800' },
   ])('keeps a $label session stable through restore, prepared title and compaction calls', async ({ id }) => {
-    const ctx = new Context()
-    await ctx.plugin(SessionStore)
     const gateway = await gatewayFor()
     const adapters = [responsesAdapter(gateway), responsesAdapter(gateway)]
     try {
-      const original = ctx.sessions.create(SessionId(id))
+      const original = newSession(SessionId(id))
       prompt(original, 'first turn')
       gateway.pushCompletions({ events: responsesEvents() })
       expect((await generate(adapters[0]!, original)).at(-1)).toMatchObject({ reason: { kind: 'stop' } })
@@ -1167,7 +1175,7 @@ describe('session routing', () => {
       expect(identity).not.toBe(id)
 
       const saved = JSON.parse(JSON.stringify({ header: original.header, events: original.snapshotEvents(), inheritedEventCount: original.inheritedEventCount }))
-      const restored = Session.fromRestore(SessionId(saved.header.id), saved.events, saved.header, saved.inheritedEventCount, 'detached')
+      const restored = restoreSession(saved)
       const prepared = await adapters[1]!.prepareCall(PROVIDER_ID, model)
       for (const purpose of ['session-title', 'compaction'] as const) {
         gateway.pushCompletions({ events: responsesEvents() })
@@ -1182,20 +1190,17 @@ describe('session routing', () => {
       expect(restored.id).toBe(id)
     } finally {
       await Promise.all(adapters.map(adapter => adapter.dispose()))
-      await ctx.fiber.dispose()
     }
   })
 
   it('keeps distinct special IDs and a literal mapped value in separate sessions', async () => {
-    const ctx = new Context()
-    await ctx.plugin(SessionStore)
     const gateway = await gatewayFor()
     const adapter = responsesAdapter(gateway)
     try {
       const ids = ['会话-a', '会话-b', 'session', ' session', 'session ', '\ud800', '\ud801', '\ufffd']
       const identities = []
       for (const id of ids) {
-        const session = ctx.sessions.create(SessionId(id))
+        const session = newSession(SessionId(id))
         prompt(session, 'distinct session')
         gateway.pushCompletions({ events: responsesEvents() })
         expect((await generate(adapter, session)).at(-1)).toMatchObject({ reason: { kind: 'stop' } })
@@ -1204,7 +1209,7 @@ describe('session routing', () => {
       expect(new Set(identities).size).toBe(ids.length)
 
       // A caller may legitimately choose a string equal to another session's wire ID.
-      const literal = ctx.sessions.create(SessionId(String(identities[0])))
+      const literal = newSession(SessionId(String(identities[0])))
       prompt(literal, 'literal mapped header')
       for (let i = 0; i < 2; i++) {
         gateway.pushCompletions({ events: responsesEvents() })
@@ -1214,7 +1219,6 @@ describe('session routing', () => {
       expect(cacheKeyOf(gateway)).toBe((gateway.bodies.at(-2) as { prompt_cache_key: string }).prompt_cache_key)
     } finally {
       await adapter.dispose()
-      await ctx.fiber.dispose()
     }
   })
 

@@ -133,7 +133,7 @@ async function compile(output) {
     let license = licensePath ? await readFile(licensePath, 'utf8') : embedded
     if (manifest.name === '@earendil-works/pi-schema') {
       license += '\n\nIncludes code adapted from TypeBox 1.3.27 (MIT):\n\n'
-        + await readFile(join(directory, 'LICENSES/typebox-LICENSE'), 'utf8')
+        + await readFile(join(directory, 'THIRD_PARTY_NOTICES/typebox-LICENSE'), 'utf8')
     }
     license = license.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').trim()
     licenses.push(`${manifest.name}@${manifest.version}\n\n${license}\n`)

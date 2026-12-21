@@ -6,6 +6,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 The Chinese original lives in [CHANGELOG.md](CHANGELOG.md); both files describe
 the same releases and are kept in step.
 
+## [Unreleased]
+
+### Changed
+
+- Adapted to DSH 0.3 and pi-ai 1.10.0: the plugin now requires DSH `>=0.3.0-rc.4` and Cordis `~4.2.1`, uses the `TranscriptContext` streaming contract, migrates its tests to the 0.3 session-construction API, and updates the build and licenses for pi-ai 1.10.0.
+
 ## [0.8.3] - 2026-12-12
 
 ### Added

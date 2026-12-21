@@ -189,8 +189,8 @@ describe('badge resolution', () => {
   })
 
   it('scales with the tier: Max allows more requests than Go', () => {
-    const go = resolveModelRequestBadge({ model: priced, plan: 'go', t })!
-    const max = resolveModelRequestBadge({ model: priced, plan: 'max', t })!
+    const go = resolveModelRequestBadge({ model: priced, plan: 'go', t, locale: 'en-US' })!
+    const max = resolveModelRequestBadge({ model: priced, plan: 'max', t, locale: 'en-US' })!
     expect(max.ariaLabel).not.toBe(go.ariaLabel)
     expect(max.title).toContain('Max ($99)')
     expect(max.title).toContain('$400.00')

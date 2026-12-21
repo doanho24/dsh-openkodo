@@ -43,7 +43,7 @@ const REQUIRED_FILES = [
   'docs/DETAIL.en.md',
   'docs/development.md',
   // THIRD_PARTY_NOTICES.md points here for the pi packages' upstream license.
-  'scripts/licenses/pi-1.5.0-LICENSE',
+  'scripts/licenses/pi-1.10.0-LICENSE',
 ]
 
 function parsePaxPath(data) {

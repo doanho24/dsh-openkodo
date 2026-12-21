@@ -10,6 +10,6 @@
 export declare const CLIENT_BUILD_INFO: {
     readonly packageName: "dsh-openkodo";
     readonly version: "0.8.3";
-    readonly minHost: "0.2.1-rc.5";
+    readonly minHost: "0.3.0-rc.4";
     readonly build: "esbuild + lightningcss";
 };

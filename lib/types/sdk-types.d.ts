@@ -128,10 +128,11 @@ interface BedrockOptions extends StreamOptions {
  */
 
 /**
- * Thinking level for Gemini 3 models.
+ * Thinking level for Gemini models that use `thinkingLevel` instead of `thinkingBudget`.
  * Mirrors Google's ThinkingLevel enum values.
  */
-type GoogleApiThinkingLevel = "THINKING_LEVEL_UNSPECIFIED" | "MINIMAL" | "LOW" | "MEDIUM" | "HIGH";
+type GoogleApiThinkingLevel = "THINKING_LEVEL_UNSPECIFIED" | "MINIMAL" | "LOW" | "MEDIUM" | "HIGH" | "XHIGH";
+type ResolvedGoogleThinkingLevel = Exclude<ThinkingLevel, "max">;
 
 interface GoogleOptions extends StreamOptions {
     toolChoice?: "auto" | "none" | "any";
@@ -140,6 +141,21 @@ interface GoogleOptions extends StreamOptions {
         budgetTokens?: number;
         level?: GoogleApiThinkingLevel;
     };
+}
+
+/**
+ * Google Interactions API on the Google AI Ultra plan: `POST <baseUrl>/interactions:createPerUserQuota`, with
+ * the OAuth access token in the `Authorization` header (set by the provider's auth).
+ *
+ * Stateless use only: every request sends `store: false` and the full conversation as typed steps
+ * (`user_input`, `thought`, `function_call`, `function_result`, `model_output`). The response is an SSE
+ * stream of step events (`step.start`, `step.delta`, `step.stop`) closed by `interaction.completed`.
+ */
+
+interface GoogleInteractionsOptions extends StreamOptions {
+    toolChoice?: "auto" | "none" | "any";
+    /** Sent as `generation_config.thinking_level`; omitted means the model default. */
+    thinkingLevel?: ResolvedGoogleThinkingLevel;
 }
 
 interface GoogleVertexOptions extends StreamOptions {
@@ -225,6 +241,8 @@ interface Primitives {
     Integer: number;
     Boolean: boolean;
     Null: null;
+    BigInt: bigint;
+    Undefined: undefined;
     Unknown: unknown;
     Any: any;
 }
@@ -238,7 +256,13 @@ type KindStatic<S, K> = K extends keyof Primitives ? Primitives[K] : K extends "
     readonly anyOf: readonly (infer B)[];
 } ? Static<B> : unknown : K extends "Record" ? S extends {
     readonly patternProperties: infer P;
-} ? Record<RecordKey<keyof P>, Static<P[keyof P]>> : unknown : unknown;
+} ? Record<RecordKey<keyof P>, Static<P[keyof P]>> : unknown : K extends "Enum" ? S extends {
+    readonly enum: readonly (infer V)[];
+} ? V : unknown : K extends "Tuple" ? S extends {
+    readonly items: infer I extends readonly unknown[];
+} ? {
+    -readonly [N in keyof I]: Static<I[N]>;
+} : unknown : unknown;
 type Optional = {
     readonly "~optional": true;
 };
@@ -287,6 +311,8 @@ declare const OpenAICompletionsCompatSchema: Schema<{
     maxTokensField?: "max_completion_tokens" | "max_tokens" | undefined;
     requiresToolResultName?: boolean | undefined;
     requiresAssistantAfterToolResult?: boolean | undefined;
+    requiresNonNullAssistantContent?: boolean | undefined;
+    requiresToolsWithToolHistory?: boolean | undefined;
     requiresThinkingAsText?: boolean | undefined;
     requiresReasoningContentOnAssistantMessages?: boolean | undefined;
     thinkingFormat?: "ant-ling" | "baseten" | "chat-template" | "deepseek" | "openai" | "openrouter" | "qwen" | "qwen-chat-template" | "string-thinking" | "together" | "zai" | undefined;
@@ -346,6 +372,7 @@ declare const OpenAICompletionsCompatSchema: Schema<{
     cacheControlFormat?: "anthropic" | undefined;
     sendSessionAffinityHeaders?: boolean | undefined;
     sessionAffinityFormat?: "openai" | "openai-nosession" | "openrouter" | undefined;
+    promptCacheKeyMode?: "auto" | "disabled" | "enabled" | undefined;
     supportsLongCacheRetention?: boolean | undefined;
     vllmPriority?: number | undefined;
 }>;
@@ -353,6 +380,7 @@ declare const OpenAIResponsesCompatSchema: Schema<{
     supportsDeveloperRole?: boolean | undefined;
     supportsMidConvoSystemMessages?: boolean | undefined;
     sessionAffinityFormat?: "openai" | "openai-nosession" | "openrouter" | undefined;
+    promptCacheKeyMode?: "auto" | "disabled" | "enabled" | undefined;
     supportsLongCacheRetention?: boolean | undefined;
     supportsStrictMode?: boolean | undefined;
     supportsOpenAIGrammarTools?: boolean | undefined;
@@ -375,6 +403,7 @@ declare const AnthropicMessagesCompatSchema: Schema<{
     supportsMidConvoEffort?: boolean | undefined;
     supportsMidConvoSystemMessages?: boolean | undefined;
     supportsMidConvoToolChanges?: boolean | undefined;
+    supportsMessageThreads?: boolean | undefined;
     allowedFallbackModels?: {
         provider: string;
         model: string;
@@ -383,6 +412,7 @@ declare const AnthropicMessagesCompatSchema: Schema<{
             output: number;
             cacheRead: number;
             cacheWrite: number;
+            imageOutput?: number | undefined;
             tiers?: {
                 input: number;
                 output: number;
@@ -395,9 +425,14 @@ declare const AnthropicMessagesCompatSchema: Schema<{
 }>;
 declare const BedrockCompatSchema: Schema<{
     supportsStrictMode?: boolean | undefined;
+    supportsReasoningReplay?: boolean | undefined;
 }>;
 declare const MistralConversationsCompatSchema: Schema<{
     supportsMidConvoSystemMessages?: boolean | undefined;
+    supportsStrictMode?: boolean | undefined;
+}>;
+declare const GoogleCompatSchema: Schema<{
+    supportsStrictMode?: boolean | undefined;
 }>;
 declare const SystemOneCompatSchema: Schema<{
     imageInput?: "assets" | "images" | "state-image-urls" | undefined;
@@ -417,6 +452,9 @@ interface BedrockCompat extends Static<typeof BedrockCompatSchema> {
 }
 /** Compatibility settings for the Mistral chat API. */
 interface MistralConversationsCompat extends Static<typeof MistralConversationsCompatSchema> {
+}
+/** Compatibility settings for the Google Generative AI and Vertex APIs. */
+interface GoogleCompat extends Static<typeof GoogleCompatSchema> {
 }
 /** Compatibility settings for System One classifier APIs. */
 interface SystemOneCompat extends Static<typeof SystemOneCompatSchema> {
@@ -444,6 +482,7 @@ declare const ModelCostSchema: Schema<{
     output: number;
     cacheRead: number;
     cacheWrite: number;
+    imageOutput?: number | undefined;
     tiers?: {
         input: number;
         output: number;
@@ -691,6 +730,8 @@ interface OAuthAuth {
     isSubscription?: boolean;
     /** Selector label for the OAuth login option, e.g. "Sign in with SuperGrok or X Premium". */
     loginLabel?: string;
+    /** Text shown after a successful sign-in, e.g. "Google AI Ultra plan connected". Default: "Logged in to <provider>". */
+    signedInLabel?: string;
     login(interaction: ProviderAuthInteraction, options?: LoginOptions): Promise<OAuthCredential>;
     /**
      * Exchange the refresh token. Network call; throws on failure
@@ -804,6 +845,13 @@ interface Provider<TApi extends Api = Api> {
      */
     refreshModels?(context: RefreshModelsContext): Promise<void>;
     /**
+     * What the network phase of `refreshModels` needs. "credential" (the default) receives the
+     * effective credential, so an expired OAuth token is refreshed first. "configured" is for catalogs
+     * served by a source other than the provider, such as pi.dev: the phase still runs only when the
+     * provider is configured, but OAuth is never refreshed for it and `context.credential` is undefined.
+     */
+    readonly refreshModelsAuth?: "credential" | "configured";
+    /**
      * Optional provider policy for credential-specific model availability.
      * `getModels()` remains the complete synchronous chat catalog; `Models.getAvailable()`
      * applies this filter after confirming that provider auth is configured.
@@ -858,13 +906,13 @@ interface ClientIdentity {
     version?: string;
 }
 
-type KnownApi = "openai-completions" | "mistral-conversations" | "openai-responses" | "azure-openai-responses" | "openai-codex-responses" | "anthropic-messages" | "bedrock-converse-stream" | "google-generative-ai" | "google-vertex" | "pi-messages";
+type KnownApi = "openai-completions" | "mistral-conversations" | "openai-responses" | "azure-openai-responses" | "openai-codex-responses" | "anthropic-messages" | "bedrock-converse-stream" | "google-generative-ai" | "google-vertex" | "google-interactions" | "pi-messages";
 type Api = KnownApi | (string & {});
-type KnownImageApi = "openrouter-images";
+type KnownImageApi = "openrouter-chat-images" | "openrouter-images" | "pi-image";
 type ImageApi = KnownImageApi | (string & {});
-type KnownClassifierApi = "typesafe-system-one" | "cloudflare-workers-ai-system-one" | "llama-cpp-classify" | "openai-decisions";
+type KnownClassifierApi = "typesafe-system-one" | "cloudflare-workers-ai-system-one" | "llama-cpp-classify" | "openai-decisions" | "pi-decision";
 type ClassifierApi = KnownClassifierApi | (string & {});
-type KnownProvider = "amazon-bedrock" | "ant-ling" | "anthropic" | "google" | "google-vertex" | "openai" | "azure" | "openai-codex" | "radius" | "typesafe" | "nvidia" | "deepseek" | "github-copilot" | "xai" | "groq" | "cerebras" | "openrouter" | "vercel-ai-gateway" | "zai" | "zai-coding-cn" | "mistral" | "minimax" | "minimax-cn" | "moonshotai" | "moonshotai-cn" | "huggingface" | "fireworks" | "together" | "baseten" | "opencode" | "opencode-go" | "kimi-coding" | "meta" | "cloudflare-workers-ai" | "cloudflare-ai-gateway" | "qwen-token-plan" | "qwen-token-plan-cn" | "qwen-token-plan-individual" | "xiaomi" | "xiaomi-token-plan-cn" | "xiaomi-token-plan-ams" | "xiaomi-token-plan-sgp";
+type KnownProvider = "amazon-bedrock" | "ant-ling" | "anthropic" | "google" | "google-ai-ultra" | "google-vertex" | "openai" | "azure" | "openai-codex" | "radius" | "typesafe" | "nvidia" | "deepseek" | "github-copilot" | "xai" | "groq" | "cerebras" | "openrouter" | "vercel-ai-gateway" | "zai" | "zai-coding-cn" | "mistral" | "minimax" | "minimax-cn" | "moonshotai" | "moonshotai-cn" | "huggingface" | "fireworks" | "together" | "baseten" | "opencode" | "opencode-go" | "kimi-coding" | "meta" | "cloudflare-workers-ai" | "cloudflare-ai-gateway" | "qwen-token-plan" | "qwen-token-plan-cn" | "qwen-token-plan-individual" | "qwen-token-plan-individual-cn" | "xiaomi" | "xiaomi-token-plan-cn" | "xiaomi-token-plan-ams" | "xiaomi-token-plan-sgp";
 type ProviderId = KnownProvider | string;
 type ToolChoice = "auto" | "none";
 type SamplingParams = Record<string, unknown>;
@@ -909,7 +957,9 @@ interface ProviderRequestOptions<TModel = Model$1<Api>> {
      */
     onPayload?: (payload: unknown, model: TModel) => unknown | undefined | Promise<unknown | undefined>;
     /**
-     * Optional callback invoked after an HTTP response is received.
+     * Optional callback invoked after each HTTP response is received, including error responses and
+     * responses to retried attempts. Coverage depends on provider and transport: some report empty headers or
+     * only some responses.
      */
     onResponse?: (response: ProviderResponse, model: TModel) => void | Promise<void>;
     /**
@@ -947,8 +997,9 @@ interface ProviderRequestOptions<TModel = Model$1<Api>> {
 }
 interface StreamOptions extends ProviderRequestOptions<Model$1<Api>> {
     /**
-     * Optional callback invoked after an HTTP response is received and before
-     * its body stream is consumed.
+     * Optional callback invoked after each HTTP response is received, including error responses and
+     * responses to retried attempts. Successful responses are reported before their body stream is consumed.
+     * Coverage depends on provider and transport: some report empty headers or only some responses.
      */
     onResponse?: (response: ProviderResponse, model: Model$1<Api>) => void | Promise<void>;
     /**
@@ -984,6 +1035,13 @@ interface StreamOptions extends ProviderRequestOptions<Model$1<Api>> {
      */
     sessionId?: string;
     /**
+     * Do not use or record server-side continuation state for this request (for example
+     * Anthropic message threads). Set this for replays such as cache warming, which must not
+     * replace the state of the real conversation. Providers that do not keep continuation
+     * state ignore it.
+     */
+    disableContinuation?: boolean;
+    /**
      * WebSocket connect timeout in milliseconds for providers that support
      * WebSocket transports. This covers the connection/open handshake only;
      * stream idleness after connection uses timeoutMs.
@@ -1018,6 +1076,7 @@ interface ApiOptionsMap {
     "azure-openai-responses": AzureOpenAIResponsesOptions;
     "google-generative-ai": GoogleOptions;
     "google-vertex": GoogleVertexOptions;
+    "google-interactions": GoogleInteractionsOptions;
     "mistral-conversations": MistralOptions;
     "bedrock-converse-stream": BedrockOptions;
     "pi-messages": PiMessagesOptions;
@@ -1034,8 +1093,16 @@ interface ClassifierOptions extends ProviderRequestOptions<ClassifierModel<Class
      * APIs that cannot apply it ignore it.
      */
     temperature?: number;
+    /** Optional session identifier. */
+    sessionId?: string;
 }
 interface ImagesOptions extends ProviderRequestOptions<ImageModel<ImageApi>> {
+    /** Desired aspect ratio, e.g. `"1:1"`, `"16:9"`, `"4:3"`, `"9:16"`. Sent to the provider unchanged; supported values depend on the model. */
+    aspectRatio?: string;
+    /** Desired resolution, e.g. `"1K"`, `"2K"`, `"4K"`. Sent to the provider unchanged; supported values depend on the model. */
+    size?: string;
+    /** Optional session identifier. */
+    sessionId?: string;
     /**
      * Optional metadata to include in API requests.
      * Providers extract the fields they understand and ignore the rest.
@@ -1100,6 +1167,12 @@ interface Usage {
      * providers that expose a reasoning breakdown; left undefined by providers that don't.
      */
     reasoning?: number;
+    /**
+     * Image output tokens, when the provider reports them. This is a subset of `output`,
+     * like `reasoning`; the rest of `output` is text and reasoning. Left undefined by
+     * providers that don't report the split.
+     */
+    imageOutput?: number;
     totalTokens: number;
     cost: {
         /** Catalog-derived input cost. */
@@ -1313,8 +1386,13 @@ interface ClassifierResult {
     provider: ProviderId;
     model: string;
     answers: Record<string, ClassifierAnswer>;
-    /** Token usage and its cost at the model's catalog price, when the service reports token counts. */
+    /**
+     * Token usage and its cost, when the service reports token counts. The cost is the model's catalog price,
+     * or the billed amount (`cost.totalFromProvider`) when the service reports one, such as OpenRouter.
+     */
     usage?: Usage;
+    /** Provider-specific response identifier when the service reports one, such as OpenRouter's generation ID. */
+    responseId?: string;
     stopReason: ClassifierStopReason;
     errorMessage?: string;
     timestamp: number;
@@ -1453,6 +1531,14 @@ interface BaseModel<TApi extends string> {
     inputLimits?: ModelInputLimits;
     cost: ModelCost;
     headers?: Record<string, string>;
+    /**
+     * Place among similar matches in model lists and fuzzy model lookups. Lower sorts first; unset is 0.
+     * One scale across all providers: lookups compare it between models of different providers.
+     * Providers set it to demote secondary entries, such as llama.cpp's cached copy of a preset's model file.
+     */
+    rank?: number;
+    /** Short note that model lists show next to the model and search, such as "preset" or "hf cache". */
+    label?: string;
 }
 /** Chat model: usable with `stream()` and friends. */
 interface Model$1<TApi extends Api> extends BaseModel<TApi> {
@@ -1477,7 +1563,7 @@ interface Model$1<TApi extends Api> extends BaseModel<TApi> {
     /** Sampling parameter overrides selected by the effective pi thinking level. */
     samplingParamsByThinkingLevel?: SamplingParamsByThinkingLevel;
     /** Compatibility overrides for OpenAI-compatible APIs. If not set, auto-detected from baseUrl. */
-    compat?: TApi extends "openai-completions" ? OpenAICompletionsCompat : TApi extends "openai-responses" | "azure-openai-responses" | "openai-codex-responses" ? OpenAIResponsesCompat : TApi extends "anthropic-messages" ? AnthropicMessagesCompat : TApi extends "bedrock-converse-stream" ? BedrockCompat : TApi extends "mistral-conversations" ? MistralConversationsCompat : never;
+    compat?: TApi extends "openai-completions" ? OpenAICompletionsCompat : TApi extends "openai-responses" | "azure-openai-responses" | "openai-codex-responses" ? OpenAIResponsesCompat : TApi extends "anthropic-messages" ? AnthropicMessagesCompat : TApi extends "bedrock-converse-stream" ? BedrockCompat : TApi extends "mistral-conversations" ? MistralConversationsCompat : TApi extends "google-generative-ai" | "google-vertex" ? GoogleCompat : never;
 }
 /** Image-generation model: usable with `generateImages()` only. */
 interface ImageModel<TApi extends ImageApi> extends BaseModel<TApi> {
@@ -1568,6 +1654,12 @@ interface AnthropicOptions extends StreamOptions {
      * `AnthropicVertex` that shares the same messaging API.
      */
     client?: Anthropic;
+    /**
+     * With an OAuth token (Claude Pro/Max), send tools under Claude Code's names (`bash` as `Bash`, `read` as
+     * `Read`, ...), so the model sees those names. Tool calls in the reply are mapped back to the request's tool names.
+     * Default: true.
+     */
+    claudeCodeToolNames?: boolean;
 }
 
 /** Public SDK types bundled independently of the private runtime implementation. */

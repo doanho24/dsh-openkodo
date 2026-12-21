@@ -157,7 +157,10 @@ async function compile(output) {
             return item.name
           })].join(' '),
         ]))
-        return { loader: 'js', contents: `const id = ${JSON.stringify(pkg.name + '/' + basename(args.path))}; if (!document.querySelector('style[data-plugin-css=' + JSON.stringify(id) + ']')) { const style = document.createElement('style'); style.dataset.plugin = ${JSON.stringify(pkg.name)}; style.dataset.pluginCss = id; style.textContent = ${JSON.stringify(result.code.toString())}; document.head.appendChild(style); } export default ${JSON.stringify(classes)};` }
+        // Reuse the stylesheet tag instead of skipping when it exists: a hot
+        // reload replaces the JS but keeps the DOM, so an old stylesheet would
+        // otherwise outlive the code that names its classes.
+        return { loader: 'js', contents: `const id = ${JSON.stringify(pkg.name + '/' + basename(args.path))}; let style = document.querySelector('style[data-plugin-css=' + JSON.stringify(id) + ']'); if (!style) { style = document.createElement('style'); style.dataset.plugin = ${JSON.stringify(pkg.name)}; style.dataset.pluginCss = id; document.head.appendChild(style); } style.textContent = ${JSON.stringify(result.code.toString())}; export default ${JSON.stringify(classes)};` }
       })
     },
   }

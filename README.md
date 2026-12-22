@@ -71,7 +71,7 @@ The plugin normally takes effect immediately (a first install activates through 
 
 ### 3. Pick a model
 
-Choose a model under **DSH OpenKodo** in any conversation's model picker. A plan account without a funded wallet sees only the models its plan includes. A funded wallet without a plan sees every enabled model, including wallet-only ones. Prices, capabilities and context windows come from the public catalog.
+Choose a model under **DSH OpenKodo** in any conversation's model picker. An account with a positive wallet balance sees every enabled model, including wallet-only ones, even while a plan is active. With a zero or unknown balance the list follows the plan. Prices, capabilities and context windows come from the public catalog.
 
 ### Upgrading and uninstalling
 
@@ -220,7 +220,7 @@ A headless profile patch example is in [examples/headless.patch.yml](examples/he
 The route is registered only while the plugin is enabled and at least one account has a usable credential. Check the account status in **Settings → OpenKodo → Overview** and make sure the plugin is enabled; if the entry never appears, restart the client or `dsh web`.
 
 **Q: Why are some models missing from the list?**
-The catalog comes from the authenticated `/v1/models`, which lists only the models your plan includes. A funded wallet without a plan is not plan-filtered and also sees wallet-only models. Models you disabled in settings, and public catalog entries marked as coming soon, non-chat or inactive, are never served. Requesting a model outside your plan returns `403 model_not_in_plan`.
+The catalog comes from the authenticated `/v1/models`, which lists only the models your plan includes. Any positive wallet balance unlocks the full list, including wallet-only models, regardless of the active plan; a zero balance stays plan-filtered. Models you disabled in settings, and public catalog entries marked as coming soon, non-chat or inactive, are never served. Requesting a model outside your plan returns `403 model_not_in_plan`.
 
 **Q: Why is no request estimate shown?**
 An estimate needs a price published in the public catalog; models without one show nothing. The composer's remaining-request figure additionally requires a successful usage read; when a read fails, the UI states the reason (no key configured, an invalid or revoked key, credits exhausted, or the 5-hour / concurrency limit) and the next step.

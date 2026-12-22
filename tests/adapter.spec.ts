@@ -829,6 +829,10 @@ describe('requests and deadlines', () => {
       usage = { ...usage, balance: 0 }
       expect(await listed()).not.toContain('kimi-k3')
       expect(await listed()).not.toContain('claude-opus-5-5')
+
+      // Wallet credit unlocks the full list even while a plan pool is still active.
+      usage = { ...usage, monthly: { status: 'ok', percent: 10, limit: 120 }, balance: 5 }
+      expect(await listed()).toEqual(expect.arrayContaining(['deepseek-v4.1-flash', 'kimi-k3', 'claude-opus-5-5']))
       await adapter.dispose()
     })
 

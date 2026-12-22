@@ -1221,14 +1221,14 @@ export function kodoPlanOfferLabel(offer: KodoPlanOffer): string {
 }
 
 /**
- * Whether the account is a funded wallet without a subscription pool.
+ * Whether the account has wallet credit available.
  *
- * A plan grants a monthly pool, so `monthly.limit` is present; a wallet-only
- * account has no pool limit but carries a positive credit balance. Wallet
- * accounts may pick every model the catalog serves, including wallet-only ones.
+ * Any positive balance unlocks every model the catalog serves, including
+ * wallet-only ones, whether or not a subscription plan is also active. A zero
+ * or unknown balance keeps the plan-filtered list.
  */
-export function isWalletAccount(usage: Pick<KodoUsage, 'monthly' | 'balance'> | undefined): boolean {
-  return usage !== undefined && usage.monthly.limit === undefined && (usage.balance ?? 0) > 0
+export function isWalletAccount(usage: Pick<KodoUsage, 'balance'> | undefined): boolean {
+  return (usage?.balance ?? 0) > 0
 }
 
 function planOfferName(value: unknown): string | undefined {

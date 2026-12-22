@@ -134,19 +134,13 @@ describe('live plan offers', () => {
 })
 
 describe('wallet accounts', () => {
-  const window = { status: 'ok' as const, percent: 0 }
-
-  it('treats a positive balance without a plan pool as a wallet', () => {
-    expect(isWalletAccount({ monthly: window, balance: 12.5 })).toBe(true)
-  })
-
-  it('keeps plan accounts, including one with extra wallet balance, in plan mode', () => {
-    expect(isWalletAccount({ monthly: { ...window, limit: 120 }, balance: 12.5 })).toBe(false)
+  it('treats any positive balance as a funded wallet', () => {
+    expect(isWalletAccount({ balance: 12.5 })).toBe(true)
   })
 
   it('does not treat an empty or unknown balance as a funded wallet', () => {
-    expect(isWalletAccount({ monthly: window })).toBe(false)
-    expect(isWalletAccount({ monthly: window, balance: 0 })).toBe(false)
+    expect(isWalletAccount({ balance: 0 })).toBe(false)
+    expect(isWalletAccount({})).toBe(false)
     expect(isWalletAccount(undefined)).toBe(false)
   })
 })

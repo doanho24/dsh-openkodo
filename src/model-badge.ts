@@ -2,12 +2,15 @@
 import {
   DEFAULT_KODO_PLAN,
   KODO_PLAN_INFO,
+  accountPlanCodeOf,
   accountPlanOf,
   accountsOf,
+  isKodoPlanCode,
   isKodoPlan,
   type AccountSettings,
   type KodoModel,
   type KodoPlan,
+  type KodoPlanCode,
 } from './contracts.ts'
 import { estimateModelMultiplier, formatQuotaMultiplier } from './quota-estimate.ts'
 import { isCurrentlyFree, isPeakTime } from './pricing.ts'
@@ -52,6 +55,12 @@ export const FREE_CATALOG_BADGE: CatalogBadge = {
 export function resolveActiveKodoPlan(settings: AccountSettings): KodoPlan {
   const fallback = isKodoPlan(settings.kodoPlan) ? settings.kodoPlan : DEFAULT_KODO_PLAN
   return accountPlanOf(accountsOf(settings)[0], fallback)
+}
+
+/** The tier code requests are sent with, preserving newer gateway plan codes. */
+export function resolveActiveKodoPlanCode(settings: AccountSettings): KodoPlanCode {
+  const fallback = isKodoPlanCode(settings.kodoPlan) ? settings.kodoPlan : DEFAULT_KODO_PLAN
+  return accountPlanCodeOf(accountsOf(settings)[0], fallback)
 }
 
 

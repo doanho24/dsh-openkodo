@@ -77,6 +77,14 @@ export interface KodoPlanInfo {
 export declare const KODO_PLAN_INFO: Readonly<Record<KodoPlan, KodoPlanInfo>>;
 /** Whether a value names a tier whose published caps this plugin knows. */
 export declare function isKodoPlan(value: unknown): value is KodoPlan;
+/** A plan currently offered by the gateway, with its display name and monthly price. */
+export interface KodoPlanOffer {
+    code: KodoPlanCode;
+    name: string;
+    priceUsd: number;
+}
+/** Plans shown when the gateway cannot be read: the current public tiers, never the legacy Max. */
+export declare const FALLBACK_KODO_PLAN_OFFERS: readonly KodoPlanOffer[];
 /** Client-safe account metadata. Secrets stay in the host credential service. */
 export type KodoAccount = {
     id: string;
@@ -91,6 +99,8 @@ export type KodoAccount = {
 };
 /** Resolve one account's display-only tier, falling back to the profile default. */
 export declare function accountPlanOf(account: Pick<KodoAccount, 'plan'> | undefined, fallback?: KodoPlan): KodoPlan;
+/** The selected account's plan code, including tiers newer than the built-in estimate table. */
+export declare function accountPlanCodeOf(account: Pick<KodoAccount, 'plan'> | undefined, fallback?: KodoPlanCode): KodoPlanCode;
 export declare const MAX_ACCOUNTS = 20;
 /**
  * Upper bound for one configured thinking budget, in tokens. Shared with the
@@ -634,7 +644,21 @@ export interface KodoAllowances {
     caps: Record<string, Record<string, number>>;
     /** Tier code -> model id -> the requests that cap buys. */
     requests: Record<string, Record<string, KodoAllowanceRequests>>;
+    /** Subscription plans currently on sale, in display order. */
+    plans?: readonly KodoPlanOffer[];
 }
+/** Plans to offer in the selector: live catalog when readable, otherwise the public fallback. */
+export declare function kodoPlanOffers(allowances: Pick<KodoAllowances, 'plans'> | undefined): readonly KodoPlanOffer[];
+/** Selector label for one plan offer. */
+export declare function kodoPlanOfferLabel(offer: KodoPlanOffer): string;
+/**
+ * Whether the account is a funded wallet without a subscription pool.
+ *
+ * A plan grants a monthly pool, so `monthly.limit` is present; a wallet-only
+ * account has no pool limit but carries a positive credit balance. Wallet
+ * accounts may pick every model the catalog serves, including wallet-only ones.
+ */
+export declare function isWalletAccount(usage: Pick<KodoUsage, 'monthly' | 'balance'> | undefined): boolean;
 /**
  * Read `GET {origin}/api/public/plans`.
  *

@@ -28,7 +28,7 @@ import {
   validateKodoConfig,
 } from './config.ts'
 import { KodoUsageService, KodoAccountManager, KodoAccountsService } from './accounts.ts'
-import { resolveActiveKodoPlan } from './model-badge.ts'
+import { resolveActiveKodoPlanCode } from './model-badge.ts'
 import { accountsOf, accountRefOf, PROFILE_ENTRY_ID, SETTINGS_NAMESPACE, kodoRemote, type KodoFailureFacts, type KodoLastFailure, type KodoUnavailableModel } from './contracts.ts'
 import { ProxyTransport } from './transport.ts'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
@@ -175,6 +175,14 @@ export function apply(ctx: Context, raw?: OpenKodoConfig | LiveConfig): void {
       const usage = ctx.get('openkodoUsage') as { readAllowances?: () => Promise<import('./contracts.ts').KodoAllowances> } | undefined
       return usage?.readAllowances?.()
     },
+    accountUsage: async () => {
+      const usage = ctx.get('openkodoUsage') as { read?: () => Promise<import('./contracts.ts').KodoUsage> } | undefined
+      try {
+        return await usage?.read?.()
+      } catch {
+        return undefined
+      }
+    },
     // Cost a stream the gateway did not price: the catalog is the only source of
     // tariffs, and a request must never trigger a refresh to read one.
     priceOf: (modelId: string) => catalogs.forConfig(current()).current()?.details.get(modelId)?.price,
@@ -249,7 +257,7 @@ export function apply(ctx: Context, raw?: OpenKodoConfig | LiveConfig): void {
   // the reader's badge switch and the active plan the badge is stated for
   // belong to what open pickers must reread as well.
   const pickerVisibilityOf = (): string => JSON.stringify([current().modelVisibility ?? {}, current().modelLimits ?? {},
-    current().modelProtocols ?? {}, current().baseURL, current().proxyURL, current().showModelBadge !== false, resolveActiveKodoPlan(current())])
+    current().modelProtocols ?? {}, current().baseURL, current().proxyURL, current().showModelBadge !== false, resolveActiveKodoPlanCode(current())])
   let pickerVisibility = pickerVisibilityOf()
   const retryPolicyOf = (): string => JSON.stringify(current().retryPolicy ?? null)
   let retryPolicyKey = retryPolicyOf()

@@ -128,6 +128,20 @@ export function isKodoPlan(value: unknown): value is KodoPlan {
   return typeof value === 'string' && (KODO_PLANS as readonly string[]).includes(value)
 }
 
+/** A plan currently offered by the gateway, with its display name and monthly price. */
+export interface KodoPlanOffer {
+  code: KodoPlanCode
+  name: string
+  priceUsd: number
+}
+
+/** Plans shown when the gateway cannot be read: the current public tiers, never the legacy Max. */
+export const FALLBACK_KODO_PLAN_OFFERS: readonly KodoPlanOffer[] = (['lite', 'go', 'pro'] as const).map(code => ({
+  code,
+  name: `${code[0]!.toUpperCase()}${code.slice(1)}`,
+  priceUsd: KODO_PLAN_INFO[code].priceUsd,
+}))
+
 /** Client-safe account metadata. Secrets stay in the host credential service. */
 export type KodoAccount = {
   id: string
@@ -144,6 +158,11 @@ export type KodoAccount = {
 /** Resolve one account's display-only tier, falling back to the profile default. */
 export function accountPlanOf(account: Pick<KodoAccount, 'plan'> | undefined, fallback: KodoPlan = DEFAULT_KODO_PLAN): KodoPlan {
   return account?.plan && isKodoPlan(account.plan) ? account.plan : fallback
+}
+
+/** The selected account's plan code, including tiers newer than the built-in estimate table. */
+export function accountPlanCodeOf(account: Pick<KodoAccount, 'plan'> | undefined, fallback: KodoPlanCode = DEFAULT_KODO_PLAN): KodoPlanCode {
+  return account?.plan && isKodoPlanCode(account.plan) ? account.plan : fallback
 }
 
 export const MAX_ACCOUNTS = 20
@@ -1183,10 +1202,44 @@ export interface KodoAllowances {
   caps: Record<string, Record<string, number>>
   /** Tier code -> model id -> the requests that cap buys. */
   requests: Record<string, Record<string, KodoAllowanceRequests>>
+  /** Subscription plans currently on sale, in display order. */
+  plans?: readonly KodoPlanOffer[]
 }
 
 function allowanceNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/** Plans to offer in the selector: live catalog when readable, otherwise the public fallback. */
+export function kodoPlanOffers(allowances: Pick<KodoAllowances, 'plans'> | undefined): readonly KodoPlanOffer[] {
+  return allowances?.plans && allowances.plans.length > 0 ? allowances.plans : FALLBACK_KODO_PLAN_OFFERS
+}
+
+/** Selector label for one plan offer. */
+export function kodoPlanOfferLabel(offer: KodoPlanOffer): string {
+  return `${offer.name} ($${offer.priceUsd})`
+}
+
+/**
+ * Whether the account is a funded wallet without a subscription pool.
+ *
+ * A plan grants a monthly pool, so `monthly.limit` is present; a wallet-only
+ * account has no pool limit but carries a positive credit balance. Wallet
+ * accounts may pick every model the catalog serves, including wallet-only ones.
+ */
+export function isWalletAccount(usage: Pick<KodoUsage, 'monthly' | 'balance'> | undefined): boolean {
+  return usage !== undefined && usage.monthly.limit === undefined && (usage.balance ?? 0) > 0
+}
+
+function planOfferName(value: unknown): string | undefined {
+  const raw = typeof value === 'string'
+    ? value
+    : value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>).en ?? Object.values(value as Record<string, unknown>)[0]
+      : undefined
+  if (typeof raw !== 'string') return undefined
+  const name = raw.trim()
+  return name.length > 0 && name.length <= 64 ? name : undefined
 }
 
 /**
@@ -1237,7 +1290,25 @@ export function parseKodoAllowances(value: unknown): KodoAllowances {
   // An enforced allowance map is the only reason to trust the caps; without one
   // the gateway is saying every model may draw on the whole pool.
   const enforced = source.allowances_enforced === true && Object.keys(caps).length > 0
-  return { enforced, caps, requests }
+  const offers: { offer: KodoPlanOffer; order: number; index: number }[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(source.plans)) {
+    source.plans.forEach((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return
+      const row = item as Record<string, unknown>
+      if (row.is_active === false || row.coming_soon === true) return
+      if (typeof row.code !== 'string' || !isKodoPlanCode(row.code) || seen.has(row.code)) return
+      const name = planOfferName(row.name)
+      const cents = allowanceNumber(row.price_cents)
+      if (name === undefined || cents === undefined) return
+      const order = typeof row.sort_order === 'number' && Number.isFinite(row.sort_order) ? row.sort_order : Number.POSITIVE_INFINITY
+      seen.add(row.code)
+      offers.push({ offer: { code: row.code, name, priceUsd: cents / 100 }, order, index })
+    })
+  }
+  offers.sort((a, b) => a.order - b.order || a.index - b.index)
+  const plans = offers.map(row => row.offer)
+  return { enforced, caps, requests, ...plans.length > 0 ? { plans } : {} }
 }
 
 export function parseKodoUsage(value: unknown): KodoUsage {

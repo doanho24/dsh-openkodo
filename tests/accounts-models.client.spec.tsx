@@ -176,9 +176,9 @@ describe('accounts card', () => {
     fireEvent.click(screen.getByRole('button', { name: en.accountAdd }))
     fireEvent.change(screen.getByLabelText(en.accountName), { target: { value: 'Second' } })
     fireEvent.change(screen.getByLabelText(en.keyLabel), { target: { value: 'ok_live_abc' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Max ($99)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pro ($19.9)' }))
     fireEvent.click(screen.getByRole('button', { name: en.accountConfirm }))
-    await waitFor(() => { expect(actions.addAccount).toHaveBeenCalledWith('Second', 'ok_live_abc', 'max') })
+    await waitFor(() => { expect(actions.addAccount).toHaveBeenCalledWith('Second', 'ok_live_abc', 'pro') })
     await waitFor(() => { expect(screen.queryByLabelText(en.accountName)).toBeNull() })
   })
 
@@ -455,8 +455,9 @@ describe('models tab', () => {
   it('previews another plan and another workload profile in the estimate card', () => {
     renderModels()
     const details = screen.getByRole('region', { name: en.modelDetails })
-    fireEvent.click(within(details).getByRole('button', { name: 'Max ($99)' }))
-    expect(within(details).getByText(/Max \(\$99\) · \$1,250\/mo cap/)).toBeTruthy()
+    expect(within(details).queryByRole('button', { name: 'Max ($99)' })).toBeNull()
+    fireEvent.click(within(details).getByRole('button', { name: 'Pro ($19.9)' }))
+    expect(within(details).getByText(/Pro \(\$19\.9\) · \$250\/mo cap/)).toBeTruthy()
     fireEvent.click(within(details).getByRole('button', { name: en.quotaProfile_agent }))
     expect(within(details).getByRole('button', { name: /120K cache read/ })).toBeTruthy()
   })

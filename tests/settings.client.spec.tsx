@@ -390,7 +390,8 @@ describe('settings section', () => {
     expect(screen.getByRole('switch', { name: en.sidebarEntryLabel })).toBeTruthy()
     // An account exists, so the selector tells the account itself; the Host
     // writes both the account plan and the profile default.
-    fireEvent.click(screen.getByRole('button', { name: 'Max ($99)' }))
+    expect(screen.queryByRole('button', { name: 'Max ($99)' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Pro ($19.9)' }))
     expect(controller.inject().hooks.openkodo.getSnapshot().kodoPlan.text).toBe('go')
   })
 
@@ -398,9 +399,9 @@ describe('settings section', () => {
     const { execute } = renderSection({
       value: { apiKeyEnv: 'OPENKODO_API_KEY', accounts: [{ id: '1', name: 'Primary', apiKeyEnv: 'OPENKODO_API_KEY' }] },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Max ($99)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pro ($19.9)' }))
     await waitFor(() => {
-      expect(execute).toHaveBeenCalledWith({ kind: 'set-plan', ref: 'OPENKODO_API_KEY', plan: 'max' })
+      expect(execute).toHaveBeenCalledWith({ kind: 'set-plan', ref: 'OPENKODO_API_KEY', plan: 'pro' })
     })
   })
 

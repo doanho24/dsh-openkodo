@@ -1,5 +1,5 @@
 /** The catalog badge shown beside OpenKodo models in the picker. */
-import { type AccountSettings, type KodoModel, type KodoPlan } from './contracts.ts';
+import { type AccountSettings, type KodoModel, type KodoPlan, type KodoPlanCode } from './contracts.ts';
 export type CatalogBadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'free';
 /** The tones the Host's own catalog understands; it predates "free". */
 export type HostBadgeTone = Exclude<CatalogBadgeTone, 'free'>;
@@ -31,6 +31,8 @@ export interface CatalogBadge {
 export declare const FREE_CATALOG_BADGE: CatalogBadge;
 /** The tier requests are sent with: the selected account's plan, else the profile default. */
 export declare function resolveActiveKodoPlan(settings: AccountSettings): KodoPlan;
+/** The tier code requests are sent with, preserving newer gateway plan codes. */
+export declare function resolveActiveKodoPlanCode(settings: AccountSettings): KodoPlanCode;
 /**
  * The multiplier badge beside a model in the picker.
  *

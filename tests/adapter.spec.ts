@@ -11,6 +11,7 @@ import {
   type StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import { OpenKodoAdapter } from '../src/adapter.ts'
+import type { KodoUsage } from '../src/contracts.ts'
 import { discoverCatalogModels, discoverSettingsModels, PROVIDER_ID } from '../src/catalog.ts'
 import { PlainConfig } from '../src/config.ts'
 import { configOf } from './support/host.ts'
@@ -787,14 +788,17 @@ describe('requests and deadlines', () => {
       const publicRows = fixturePublicRows()
       gateway.setPublicListing(200, publicDocument({ ...publicRows, 'kimi-k3': { ...publicRows['kimi-k3'], wallet_only: true } }))
       let plan = 'go'
+      let usage: KodoUsage | undefined
       const adapter = new OpenKodoAdapter({
         config: () => configOf(gateway.baseURL, { kodoPlan: plan }),
         resolveApiKey: () => Promise.resolve('test-key'),
+        accountUsage: () => Promise.resolve(usage),
         allowances: () => Promise.resolve({
           enforced: true,
           caps: {
             go: { 'deepseek-v4.1-flash': 18 },
             pro: { 'deepseek-v4.1-flash': 18, 'claude-opus-5-5': 36 },
+            scale: { 'claude-opus-5-5': 50 },
           },
           requests: {},
         }),
@@ -809,6 +813,22 @@ describe('requests and deadlines', () => {
 
       plan = 'pro'
       expect(await listed()).toContain('claude-opus-5-5')
+
+      // A future tier code is honoured from live allowances rather than falling back to Go.
+      plan = 'scale'
+      expect(await listed()).not.toContain('deepseek-v4.1-flash')
+      expect(await listed()).toContain('claude-opus-5-5')
+      expect(await listed()).toContain('glm-4.6')
+
+      // A funded wallet with no plan pool sees every enabled model, including wallet-only ones.
+      plan = 'go'
+      usage = { rolling: { status: 'ok', percent: 0 }, weekly: { status: 'ok', percent: 0 }, monthly: { status: 'ok', percent: 0 }, balance: 5 }
+      expect(await listed()).toEqual(expect.arrayContaining(['deepseek-v4.1-flash', 'kimi-k3', 'claude-opus-5-5']))
+
+      // An empty wallet is not wallet mode and falls back to the plan filter.
+      usage = { ...usage, balance: 0 }
+      expect(await listed()).not.toContain('kimi-k3')
+      expect(await listed()).not.toContain('claude-opus-5-5')
       await adapter.dispose()
     })
 

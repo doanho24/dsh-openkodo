@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Switch } from '../primitives.ts'
-import { KODO_PLANS, isKodoPlan, type KodoAllowances, type KodoPlan, type KodoUsage } from '../../contracts.ts'
+import { isKodoPlan, kodoPlanOfferLabel, kodoPlanOffers, type KodoAllowances, type KodoPlan, type KodoPlanOffer, type KodoUsage } from '../../contracts.ts'
 import {
   buildMonthPlan,
   clampAllocation,
@@ -67,6 +67,7 @@ export function PlanPage({ state, actions, locale }: PageViewProps) {
     void readAllowances().then(next => { if (!stopped) setAllowances(next) }, () => { /* stay uncapped */ })
     return () => { stopped = true }
   }, [readAllowances])
+  const plannerOffers = kodoPlanOffers(allowances).filter((offer): offer is KodoPlanOffer & { code: KodoPlan } => isKodoPlan(offer.code))
 
   const accountRef = state.accounts.activeRef
   const active = state.accounts.entries.find(entry => entry.apiKeyEnv === accountRef)
@@ -227,11 +228,14 @@ export function PlanPage({ state, actions, locale }: PageViewProps) {
           <p className={css.subtitle}>{t('planSubtitle')}</p>
         </div>
         <div className={css.tiers} role="group" aria-label={t('planTierGroup')}>
-          {KODO_PLANS.map(option => <button key={option} type="button"
-            className={option === tier ? css.tierOn : css.tier}
-            aria-pressed={option === tier} onClick={() => { setPreview(option) }}>
-            {t(`kodoPlan_${option}` as Parameters<typeof t>[0])}
+          {plannerOffers.map(offer => <button key={offer.code} type="button"
+            className={offer.code === tier ? css.tierOn : css.tier}
+            aria-pressed={offer.code === tier} onClick={() => { setPreview(offer.code) }}>
+            {kodoPlanOfferLabel(offer)}
           </button>)}
+          {!plannerOffers.some(offer => offer.code === tier) ? <button type="button" disabled className={css.tierOn} aria-pressed>
+            {t(`kodoPlan_${tier}` as Parameters<typeof t>[0])}
+          </button> : null}
           <Button variant="outline" size="sm" onClick={() => { setAllocations({}); setChecked({}) }}>
             {t('planReset')}
           </Button>

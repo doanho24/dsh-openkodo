@@ -64,14 +64,14 @@ The plugin normally takes effect immediately (a first install activates through 
 ### 2. Add an API key
 
 1. Open **Settings → OpenKodo**. On first run, while nothing is configured, the Accounts card on the **Overview** tab expands automatically.
-2. Click **Add account**, then enter a name and an OpenKodo API key, and pick the plan tier (Lite / Go / Pro / Max).
+2. Click **Add account**, then enter a name and an OpenKodo API key, and pick the plan tier. The choices follow the gateway's live public plan catalog (`GET /api/public/plans`), falling back to Lite / Go / Pro when it cannot be read.
    - The key must start with `ok_live_`; for an account that has no key yet the action is **Configure key** (an account that already has one shows **Replace key**).
-   - The key crosses the local browser→Host RPC once and goes straight into the host credential service; the UI never echoes it after saving. The plan tier only backs the on-screen estimates and changes neither the requests nor upstream billing.
+   - The key crosses the local browser→Host RPC once and goes straight into the host credential service; the UI never echoes it after saving. The plan tier backs the on-screen estimates and plan-mode model list; it changes neither the requests nor upstream billing.
 3. *(Optional)* Turn on **Sidebar entry** in Overview to add the OpenKodo console to the DSH sidebar (off by default).
 
 ### 3. Pick a model
 
-Choose a model under **DSH OpenKodo** in any conversation's model picker. The list contains only the models your plan actually includes; prices, capabilities and context windows come from the public catalog.
+Choose a model under **DSH OpenKodo** in any conversation's model picker. A plan account without a funded wallet sees only the models its plan includes. A funded wallet without a plan sees every enabled model, including wallet-only ones. Prices, capabilities and context windows come from the public catalog.
 
 ### Upgrading and uninstalling
 
@@ -192,7 +192,7 @@ The fields below are the plugin's configuration (the `config` of a profile patch
 | `showModelBadge` | `true` | Whether the model picker publishes the request-estimate badge |
 | `usagePillStyle` | `badge` | Pill style: `badge` / `concentric` / `fill` / `bars` / `rings` |
 | `usagePillBorder` | `true` | Whether the pill draws an outer border and background |
-| `kodoPlan` | `go` | Default plan tier used for estimates: `lite` / `go` / `pro` / `max` |
+| `kodoPlan` | `go` | Default plan tier used for estimates and plan-mode filtering. Accepts the gateway's live plan codes (built-in fallback: `lite` / `go` / `pro`; legacy `max` stays readable) |
 | `apiKeyEnv` | `OPENKODO_API_KEY` | Credential reference of the current account (an environment variable name) |
 | `accounts` | `null` | Account list: `id` / `name` / `apiKeyEnv` / `plan`, at most 20 entries |
 | `autoSwitch` | `false` | Try backup accounts before output |
@@ -220,7 +220,7 @@ A headless profile patch example is in [examples/headless.patch.yml](examples/he
 The route is registered only while the plugin is enabled and at least one account has a usable credential. Check the account status in **Settings → OpenKodo → Overview** and make sure the plugin is enabled; if the entry never appears, restart the client or `dsh web`.
 
 **Q: Why are some models missing from the list?**
-The catalog comes from the authenticated `/v1/models`, which lists only the models your plan includes. Public catalog entries marked as coming soon, non-chat or inactive are never served. Requesting a model outside your plan returns `403 model_not_in_plan`.
+The catalog comes from the authenticated `/v1/models`, which lists only the models your plan includes. A funded wallet without a plan is not plan-filtered and also sees wallet-only models. Models you disabled in settings, and public catalog entries marked as coming soon, non-chat or inactive, are never served. Requesting a model outside your plan returns `403 model_not_in_plan`.
 
 **Q: Why is no request estimate shown?**
 An estimate needs a price published in the public catalog; models without one show nothing. The composer's remaining-request figure additionally requires a successful usage read; when a read fails, the UI states the reason (no key configured, an invalid or revoked key, credits exhausted, or the 5-hour / concurrency limit) and the next step.

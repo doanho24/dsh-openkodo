@@ -2,8 +2,10 @@
 import {
   type OpenKodoModelLimits,
   type KodoAllowances,
+  type KodoUsage,
   isModelEnabled,
   isModelInPlan,
+  isWalletAccount,
   accountsOf,
   accountRefOf,
   type KodoAccountSwitch,
@@ -13,7 +15,7 @@ import {
   type KodoFailureFacts,
   type KodoModelPrice,
 } from './contracts.ts'
-import { resolveActiveKodoPlan, resolveModelCatalogBadge, type HostBadgeTone, type HostCatalogBadge } from './model-badge.ts'
+import { resolveActiveKodoPlan, resolveActiveKodoPlanCode, resolveModelCatalogBadge, type HostBadgeTone, type HostCatalogBadge } from './model-badge.ts'
 import { normalizeContext } from 'openkodo-pi-ai'
 import { estimateContextTokens } from 'openkodo-pi-ai/utils/estimate'
 import {
@@ -462,6 +464,8 @@ export interface OpenKodoAdapterOptions extends OpenKodoRequestExecutorOptions {
   onCatalogRefresh?: () => void
   /** Published plan allowances; undefined keeps every catalog model selectable. */
   allowances?: () => Promise<KodoAllowances | undefined>
+  /** Current account usage; a funded wallet-only account sees every catalog model. */
+  accountUsage?: () => Promise<KodoUsage | undefined>
   /** Host account-state version for actual requests, captured before asynchronous model discovery. */
   accountGeneration?: () => number
   sessionAccount?: (sessionId: string, config: OpenKodoConfig) => { ref: string; revision: number }
@@ -658,14 +662,17 @@ export class OpenKodoAdapter extends LlmAdapter {
     // Picker notifications only change local visibility. Settings discovery
     // explicitly refreshes this same catalog before notifying open pickers.
     const snapshot = await this.catalogOf(config).snapshot()
-    const plan = resolveActiveKodoPlan(config)
-    const allowances = await this.options.allowances?.().catch(() => undefined)
+    const plan = resolveActiveKodoPlanCode(config)
+    const [allowances, usage] = await Promise.all([
+      this.options.allowances?.().catch(() => undefined),
+      this.options.accountUsage?.().catch(() => undefined),
+    ])
+    const wallet = isWalletAccount(usage)
     // DSH resolves every listed model before showing the provider. Unconfigured
     // ids belong in settings discovery diagnostics, not this selectable list.
     const listed = [...snapshot.models.values()]
       .filter(model => isModelEnabled({ id: model.id, ...snapshot.details.get(model.id) }, config.modelVisibility)
-        && snapshot.details.get(model.id)?.walletOnly !== true
-        && isModelInPlan(model.id, plan, allowances))
+        && (wallet || (snapshot.details.get(model.id)?.walletOnly !== true && isModelInPlan(model.id, plan, allowances))))
     const badgeOf = this.badgePublisherOf(config, snapshot)
     return listed.map(model => ({
       provider: PROVIDER_ID,

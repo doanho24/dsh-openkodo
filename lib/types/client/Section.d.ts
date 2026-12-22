@@ -1,6 +1,6 @@
 import { type en } from './presentation.ts';
 import type { KodoAccountsActions, KodoAccountsState, OpenKodoModelLimit, OpenKodoModelLimits, OpenKodoModels, TextField, EditableField, OpenKodoSectionFace, OpenKodoSectionState } from './controller.ts';
-import { type ConnectionProbeInput, type ConnectionProbeResult, type KodoUsage, type KodoPlan } from '../contracts.ts';
+import { type ConnectionProbeInput, type ConnectionProbeResult, type KodoUsage, type KodoAllowances, type KodoPlan, type KodoPlanCode } from '../contracts.ts';
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots';
 export declare function HintMark(props: {
     hint: string;
@@ -10,13 +10,14 @@ export declare function HintText(props: {
     hint: string;
 }): import("react").JSX.Element;
 type AccountTranslate = (key: keyof typeof en, params?: Record<string, unknown>) => string;
-export declare function AccountsCard({ state, actions, writable, t, locale, fallbackPlan, addRequest, defaultOpen, surface }: {
+export declare function AccountsCard({ state, actions, writable, t, locale, fallbackPlan, readAllowances, addRequest, defaultOpen, surface }: {
     state: KodoAccountsState;
     actions: KodoAccountsActions;
     writable: boolean;
     t: AccountTranslate;
     locale?: string;
-    fallbackPlan?: KodoPlan;
+    fallbackPlan?: KodoPlanCode;
+    readAllowances?: () => Promise<KodoAllowances>;
     /**
      * Rising counter from a page-level "Add account" action. The page owns the
      * button, the card owns the editor: asking through a counter keeps one add
@@ -81,6 +82,8 @@ export interface OpenKodoSectionInjected extends OpenKodoSectionFace {
     openPage?: () => void;
     /** Safely probes gateway reachability from the Host without exposing credentials. */
     probeConnection?: (input: ConnectionProbeInput) => Promise<ConnectionProbeResult>;
+    /** Reads the public plan catalog so the selector follows the gateway's current tiers. */
+    readAllowances?: () => Promise<KodoAllowances>;
 }
 /** Props delivered by the slot outlet: the inject face spread flat. */
 export type OpenKodoSectionProps = Partial<InjectFace<OpenKodoSectionInjected>>;

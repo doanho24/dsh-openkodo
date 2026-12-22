@@ -1,5 +1,5 @@
 /** Request snapshots, SDK dispatch, deadlines and seamless account fallback. */
-import { type OpenKodoModelLimits, type KodoAllowances, type KodoAccountSwitch, type KodoUnavailableModel, type KodoFailureFacts, type KodoModelPrice } from './contracts.ts';
+import { type OpenKodoModelLimits, type KodoAllowances, type KodoUsage, type KodoAccountSwitch, type KodoUnavailableModel, type KodoFailureFacts, type KodoModelPrice } from './contracts.ts';
 import { type ResolvedRetryPolicy, type GenerateOptions, type ImageAttachmentAccess, type StreamChunk, LlmAdapter, type LlmModelInfo, type LlmResolvedModelInfo } from '@deepseek-ai/dsh-llm';
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment';
 import type { Api, Model, Provider } from './sdk-types.ts';
@@ -133,6 +133,8 @@ export interface OpenKodoAdapterOptions extends OpenKodoRequestExecutorOptions {
     onCatalogRefresh?: () => void;
     /** Published plan allowances; undefined keeps every catalog model selectable. */
     allowances?: () => Promise<KodoAllowances | undefined>;
+    /** Current account usage; a funded wallet-only account sees every catalog model. */
+    accountUsage?: () => Promise<KodoUsage | undefined>;
     /** Host account-state version for actual requests, captured before asynchronous model discovery. */
     accountGeneration?: () => number;
     sessionAccount?: (sessionId: string, config: OpenKodoConfig) => {

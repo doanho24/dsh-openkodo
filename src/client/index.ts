@@ -186,6 +186,7 @@ function mountSettings(ctx: ClientContext, scope: ConfigForm<OpenKodoSettings>, 
   const injected = (): OpenKodoSectionInjected => ({
     ...controller.inject(), t, getLocale: localeOf, probeConnection,
     ...(pageRegistered() ? { openPage } : {}),
+    ...(readers.readAllowances ? { readAllowances: readers.readAllowances } : {}),
   })
   pageRegistered = registerSidebarPage(ctx, pageInjected, () => layout, scope)
   // The composer pill has no client API that opens the shell-owned settings

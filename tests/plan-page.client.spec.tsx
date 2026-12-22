@@ -327,8 +327,9 @@ describe('the plan tab', () => {
   it('divides the published pool when previewing another tier', async () => {
     renderPlan({ spentUsd: 20, poolUsd: 100, planCode: 'go' })
     await screen.findByText('Used')
-    fireEvent.click(screen.getByRole('button', { name: 'Max ($99)' }))
-    // The spend stays pinned; Max has no published caps for these ids, so the
+    expect(screen.queryByRole('button', { name: 'Max ($99)' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Pro ($19.9)' }))
+    // The spend stays pinned; Pro has no published caps for these ids, so the
     // planner falls back to the whole pool.
     await screen.findByText(/Previewing another tier/)
     expect(sliderOf('Flash').value).toBe('20')

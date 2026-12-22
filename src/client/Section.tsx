@@ -65,8 +65,16 @@ import {
   DEFAULT_KODO_PLAN,
   KODO_PLANS,
   KODO_PLAN_INFO,
+  accountPlanCodeOf,
   accountPlanOf,
+  isKodoPlan,
+  isKodoPlanCode,
+  kodoPlanOfferLabel,
+  kodoPlanOffers,
+  type KodoAllowances,
   type KodoPlan,
+  type KodoPlanCode,
+  type KodoPlanOffer,
   USAGE_DISPLAY_MODES,
   USAGE_PILL_STYLES,
   DEFAULT_USAGE_PILL_STYLE,
@@ -205,34 +213,55 @@ function slotAt(container: HTMLElement, clientY: number): number {
  * the preferred account. Every row is read in the same pass, so the one refresh
  * stamp belongs to the card and sits in its header.
  */
-function PlanSelector({ label, hint, value, disabled, t, onSelect }: {
+function planText(code: KodoPlanCode, t: AccountTranslate): string {
+  return isKodoPlan(code) ? t(`kodoPlan_${code}` as keyof typeof en) : code
+}
+
+function usePlanOffers(readAllowances?: () => Promise<KodoAllowances>): readonly KodoPlanOffer[] {
+  const [offers, setOffers] = useState<readonly KodoPlanOffer[]>(() => kodoPlanOffers(undefined))
+  useEffect(() => {
+    if (readAllowances === undefined) return
+    let stopped = false
+    void readAllowances().then(next => {
+      if (!stopped) setOffers(kodoPlanOffers(next))
+    }, () => {})
+    return () => { stopped = true }
+  }, [readAllowances])
+  return offers
+}
+
+function PlanSelector({ label, hint, value, offers, disabled, t, onSelect }: {
   label: string
   hint: string
-  value: KodoPlan
+  value: KodoPlanCode
+  offers: readonly KodoPlanOffer[]
   disabled: boolean
   t: AccountTranslate
-  onSelect: (plan: KodoPlan) => void
+  onSelect: (plan: KodoPlanCode) => void
 }) {
+  const listed = offers.some(option => option.code === value)
   return <div className={css.planRow}>
     <span className={css.planMeta}>
       <span>{label}</span>
       <HintMark hint={hint} />
     </span>
     <div className={css.planSeg} role="group" aria-label={label}>
-      {KODO_PLANS.map(option => <button key={option} type="button" className={css.planOption}
-        aria-pressed={value === option} disabled={disabled}
-        onClick={() => { onSelect(option) }}>{t(`kodoPlan_${option}`)}</button>)}
+      {offers.map(option => <button key={option.code} type="button" className={css.planOption}
+        aria-pressed={value === option.code} disabled={disabled}
+        onClick={() => { onSelect(option.code) }}>{kodoPlanOfferLabel(option)}</button>)}
+      {!listed ? <button type="button" className={css.planOption} aria-pressed disabled>{planText(value, t)}</button> : null}
     </div>
   </div>
 }
 
-export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan = DEFAULT_KODO_PLAN, addRequest = 0, defaultOpen = false, surface = 'settings' }: {
+export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan = DEFAULT_KODO_PLAN, readAllowances, addRequest = 0, defaultOpen = false, surface = 'settings' }: {
   state: KodoAccountsState
   actions: KodoAccountsActions
   writable: boolean
   t: AccountTranslate
   locale?: string
-  fallbackPlan?: KodoPlan
+  fallbackPlan?: KodoPlanCode
+  readAllowances?: () => Promise<KodoAllowances>
   /**
    * Rising counter from a page-level "Add account" action. The page owns the
    * button, the card owns the editor: asking through a counter keeps one add
@@ -254,7 +283,8 @@ export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan
   const [name, setName] = useState('')
   const [key, setKey] = useState('')
   const [showKey, setShowKey] = useState(false)
-  const [addPlan, setAddPlan] = useState<KodoPlan>(fallbackPlan)
+  const [addPlan, setAddPlan] = useState<KodoPlanCode>(fallbackPlan)
+  const planOffers = usePlanOffers(readAllowances)
   const disabled = state.busy || state.blocked || !writable
   const total = state.entries.length
   const ready = state.entries.filter(entry => entry.configured === true).length
@@ -385,11 +415,12 @@ export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan
       </span>
     </label><p className={css.hint}>{t('accountKeyHint')}</p>
       {keyInvalid ? <p className={css.failedNote} role="alert">{t('accountKeyInvalid')}</p> : null}</> : null}
-    {editor.kind === 'add' ? <PlanSelector
-      label={t('kodoPlanLabel')}
-      hint={t('kodoPlanHint')}
-      value={addPlan}
-      disabled={state.busy}
+  {editor.kind === 'add' ? <PlanSelector
+    label={t('kodoPlanLabel')}
+    hint={t('kodoPlanHint')}
+    value={addPlan}
+    offers={planOffers}
+    disabled={state.busy}
       t={t}
       onSelect={setAddPlan}
     /> : null}
@@ -399,7 +430,7 @@ export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan
       <Button variant="outline" size="sm" type="button" disabled={state.busy} onClick={cancel}>{t('accountCancel')}</Button>
     </div>
   </form> : null
-  const detail = (account: KodoAccountView, label: string, index: number, isActive: boolean, panelId: string, rowPlan: KodoPlan) =>
+  const detail = (account: KodoAccountView, label: string, index: number, isActive: boolean, panelId: string, rowPlan: KodoPlanCode) =>
     <div id={panelId} className={css.accountDetail} data-account-detail="">
       <div className={css.accountManageStrip} data-account-manage="">
         <span className={css.accountManageMeta}>
@@ -418,11 +449,12 @@ export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan
             onClick={() => { start({ kind: 'remove', ref: account.apiKeyEnv }, label) }}>{t('accountRemove')}</Button>
         </div>
       </div>
-      {actions.setAccountPlan ? <PlanSelector
-        label={t('kodoPlanLabel')}
-        hint={t('kodoPlanHint')}
-        value={rowPlan}
-        disabled={disabled}
+  {actions.setAccountPlan ? <PlanSelector
+    label={t('kodoPlanLabel')}
+    hint={t('kodoPlanHint')}
+    value={rowPlan}
+    offers={planOffers}
+    disabled={disabled}
         t={t}
         onSelect={plan => { void actions.setAccountPlan!(account.apiKeyEnv, plan) }}
       /> : null}
@@ -542,7 +574,7 @@ export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan
           const expanded = expandedRefs.has(account.apiKeyEnv)
           const panelId = `${domId}-account-${index}`
           const isActive = state.activeRef ? account.apiKeyEnv === state.activeRef : index === 0
-          const rowPlan = accountPlanOf(account, isActive || total === 1 ? fallbackPlan : DEFAULT_KODO_PLAN)
+          const rowPlan = accountPlanCodeOf(account, isActive || total === 1 ? fallbackPlan : DEFAULT_KODO_PLAN)
           return <Fragment key={account.id}>
             <div className={css.accountRow} data-account-row={account.apiKeyEnv}
               data-active={isActive ? 'true' : undefined}
@@ -593,7 +625,7 @@ export function AccountsCard({ state, actions, writable, t, locale, fallbackPlan
                     {account.configured === undefined ? t(account.failed ? 'accountsStatusUnknown' : 'usageLoading') : account.configured ? t('keyConfigured') : t('keyMissing')}
                   </span>
                 </span>
-                <span className={css.accountPlanBadge}>{t(`kodoPlan_${rowPlan}`)}</span>
+                <span className={css.accountPlanBadge}>{planText(rowPlan, t)}</span>
                 <span className={css.accountUsageCell}>
                   {!expanded ? (rolling ? <span className={css.accountCompactStat} title={resetText(rolling.resetsAt, t)}>
                     {t('usageRollingCompact')} <strong>{displayPercent(rolling)}%</strong> · {shortResetText(rolling.resetsAt, t)}
@@ -1117,7 +1149,7 @@ function QuotaEstimateDetails({ model, plan, t, locale, now }: {
           })}
         </span>
         <div className={css.quotaPlanBar} role="group" aria-label={t('quotaPlanPreviewLabel')}>
-          {KODO_PLANS.map(option => <button key={option} type="button" className={css.quotaChip}
+          {KODO_PLANS.filter(option => option !== 'max').map(option => <button key={option} type="button" className={css.quotaChip}
             aria-pressed={effectivePlan === option}
             onClick={() => { setPreviewPlan(option === plan ? null : option) }}>
             {t(`kodoPlan_${option}`)}
@@ -1574,6 +1606,8 @@ export interface OpenKodoSectionInjected extends OpenKodoSectionFace {
   openPage?: () => void
   /** Safely probes gateway reachability from the Host without exposing credentials. */
   probeConnection?: (input: ConnectionProbeInput) => Promise<ConnectionProbeResult>
+  /** Reads the public plan catalog so the selector follows the gateway's current tiers. */
+  readAllowances?: () => Promise<KodoAllowances>
 }
 
 /** Props delivered by the slot outlet: the inject face spread flat. */
@@ -2338,6 +2372,7 @@ export function OpenKodoSection(props: OpenKodoSectionProps) {
       setEnabled={setEnabled}
       setSidebarEntry={setSidebarEntry}
       setModelEnabled={setModelEnabled}
+      readAllowances={props.readAllowances}
       openPage={props.openPage}
       probeConnection={props.probeConnection}
       accountActions={{
@@ -2365,6 +2400,7 @@ function Loaded(props: {
   /** Opt the sidebar row and its console page in or out; applied immediately. */
   setSidebarEntry: (next: boolean) => void
   setModelEnabled: (id: string | readonly string[], next: boolean) => void
+  readAllowances?: () => Promise<KodoAllowances>
   /** Opens the full sidebar page; absent on hosts that have not registered it. */
   openPage?: () => void
   probeConnection?: (input: ConnectionProbeInput) => Promise<ConnectionProbeResult>
@@ -2373,6 +2409,7 @@ function Loaded(props: {
   const { t, state, loadModels } = props
   const domId = useDomId()
   const tokens = useKodoThemeTokens()
+  const planOffers = usePlanOffers(props.readAllowances)
   // Tabs keep one class of settings on screen at a time: the overview is the
   // landing state, and the other tabs carry the former cards' contents. The
   // choice is remembered in session storage because the Host can re-create the
@@ -2405,11 +2442,14 @@ function Loaded(props: {
   const disabled = !state.writable
   // Both overview switches share the same inline subtitle pattern.
   const enabledSummary = state.enabled ? t('enabledHint') : t('enabledOff')
-  const fallbackPlan: KodoPlan = (KODO_PLANS as readonly string[]).includes(state.kodoPlan?.text ?? '')
-    ? (state.kodoPlan.text as KodoPlan) : DEFAULT_KODO_PLAN
+  const fallbackPlan: KodoPlanCode = isKodoPlanCode(state.kodoPlan?.text ?? '')
+    ? (state.kodoPlan.text as KodoPlanCode) : DEFAULT_KODO_PLAN
+  const activeAccount = state.accounts.entries.find(entry => entry.apiKeyEnv === state.accounts.activeRef)
+    ?? state.accounts.entries[0]
+  const overviewPlan = accountPlanCodeOf(activeAccount, fallbackPlan)
   const accountCard = <AccountsCard
     state={state.accounts} actions={props.accountActions} writable={state.writable}
-    fallbackPlan={fallbackPlan} t={t} locale={props.locale} />
+    fallbackPlan={fallbackPlan} readAllowances={props.readAllowances} t={t} locale={props.locale} />
   // Only Advanced keeps a draft: appearance writes as soon as it changes, so
   // its tab must not claim pending edits (the models mark reports its listing).
   const advancedOverridden = ADVANCED_FIELDS.some(field => state[field].overridden)
@@ -2480,15 +2520,14 @@ function Loaded(props: {
         <PlanSelector
           label={t('kodoPlanLabel')}
           hint={t('kodoPlanHint')}
-          value={fallbackPlan}
+          value={overviewPlan}
+          offers={planOffers}
           disabled={disabled || state.saving || state.accounts.busy}
           t={t}
           onSelect={plan => {
             // Every consumer prefers the active account's own plan, and the Host
             // re-syncs the profile default to it, so an account must be told
             // directly; only an empty set writes the profile default.
-            const activeAccount = state.accounts.entries.find(entry => entry.apiKeyEnv === state.accounts.activeRef)
-              ?? state.accounts.entries[0]
             if (activeAccount !== undefined) void props.accountActions.setAccountPlan?.(activeAccount.apiKeyEnv, plan)
             else props.edit('kodoPlan', plan)
           }}

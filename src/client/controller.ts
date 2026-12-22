@@ -17,8 +17,8 @@ import {
   DEFAULT_SHOW_MODEL_BADGE,
   type UsagePillStyle,
   DEFAULT_KODO_PLAN,
-  KODO_PLANS,
-  type KodoPlan,
+  isKodoPlanCode,
+  type KodoPlanCode,
   SETTINGS_NAMESPACE,
   RETRY_MODES,
   DEFAULT_RETRY_INITIAL_DELAY_MS,
@@ -136,7 +136,7 @@ function formatField(field: TextField, value: unknown): string {
   }
   if (field === 'usagePillBorder') return String(typeof value === 'boolean' ? value : DEFAULT_USAGE_PILL_BORDER)
   if (field === 'showModelBadge') return String(typeof value === 'boolean' ? value : DEFAULT_SHOW_MODEL_BADGE)
-  if (field === 'kodoPlan') return typeof value === 'string' && (KODO_PLANS as readonly string[]).includes(value) ? value : DEFAULT_KODO_PLAN
+  if (field === 'kodoPlan') return typeof value === 'string' && isKodoPlanCode(value) ? value : DEFAULT_KODO_PLAN
   if (field === 'showSidebarQuota') return String(value === true)
   return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
 }
@@ -145,7 +145,7 @@ function parseField(field: TextField, text: string, retryInitialDelayMs = DEFAUL
   if (field === 'usageDisplay') return USAGE_DISPLAY_MODES.some(mode => mode === text) ? { kind: 'set', value: text as OpenKodoConfig['usageDisplay'] } : undefined
   if (field === 'usagePillStyle') return USAGE_PILL_STYLES.some(style => style === text) ? { kind: 'set', value: text as UsagePillStyle } : undefined
   if (field === 'usagePillBorder') return text === 'true' || text === 'false' ? { kind: 'set', value: text === 'true' } : undefined
-  if (field === 'kodoPlan') return KODO_PLANS.some(plan => plan === text) ? { kind: 'set', value: text as KodoPlan } : undefined
+  if (field === 'kodoPlan') return isKodoPlanCode(text) ? { kind: 'set', value: text as KodoPlanCode } : undefined
   if (field === 'showSidebarQuota' || field === 'showModelBadge') {
     return text === 'true' || text === 'false' ? { kind: 'set', value: text === 'true' } : undefined
   }
@@ -245,7 +245,7 @@ function operationId(): string {
 
 export interface KodoAccountsActions {
   loadAccounts: () => void
-  addAccount: (name: string, key: string, plan?: KodoPlan) => Promise<boolean>
+  addAccount: (name: string, key: string, plan?: KodoPlanCode) => Promise<boolean>
   /** A newly opened addition form owns a fresh ID; retries keep its existing ID. */
   resetAddition?: () => void
   renameAccount: (ref: string, name: string) => Promise<boolean>
@@ -256,7 +256,7 @@ export interface KodoAccountsActions {
   /** Move one account to a new position; the first row becomes the preferred account. */
   moveAccount: (ref: string, toIndex: number) => Promise<boolean>
   /** Display-only subscription tier for translating this account's quota percentages into calls/tokens. */
-  setAccountPlan?: (ref: string, plan: KodoPlan) => Promise<boolean>
+  setAccountPlan?: (ref: string, plan: KodoPlanCode) => Promise<boolean>
 }
 
 export interface OpenKodoSectionState extends FormShell {

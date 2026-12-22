@@ -2,7 +2,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis';
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol';
 import { type SnapshotStore } from '@deepseek-ai/dsh-client-store';
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client';
-import { type KodoPlan, type OpenKodoSettings, type OpenKodoModelLimits, type KodoAccount, type KodoModel, type KodoModelCatalog, type KodoUsage, type AccountCommand, type SettingsWriteResult } from '../contracts.ts';
+import { type KodoPlanCode, type OpenKodoSettings, type OpenKodoModelLimits, type KodoAccount, type KodoModel, type KodoModelCatalog, type KodoUsage, type AccountCommand, type SettingsWriteResult } from '../contracts.ts';
 export type { OpenKodoSettings, OpenKodoModelLimit, OpenKodoModelLimits } from '../contracts.ts';
 export declare const OPENKODO_NS = "llm-openkodo";
 /**
@@ -110,7 +110,7 @@ export interface KodoAccountsState {
 }
 export interface KodoAccountsActions {
     loadAccounts: () => void;
-    addAccount: (name: string, key: string, plan?: KodoPlan) => Promise<boolean>;
+    addAccount: (name: string, key: string, plan?: KodoPlanCode) => Promise<boolean>;
     /** A newly opened addition form owns a fresh ID; retries keep its existing ID. */
     resetAddition?: () => void;
     renameAccount: (ref: string, name: string) => Promise<boolean>;
@@ -121,7 +121,7 @@ export interface KodoAccountsActions {
     /** Move one account to a new position; the first row becomes the preferred account. */
     moveAccount: (ref: string, toIndex: number) => Promise<boolean>;
     /** Display-only subscription tier for translating this account's quota percentages into calls/tokens. */
-    setAccountPlan?: (ref: string, plan: KodoPlan) => Promise<boolean>;
+    setAccountPlan?: (ref: string, plan: KodoPlanCode) => Promise<boolean>;
 }
 export interface OpenKodoSectionState extends FormShell {
     accounts: KodoAccountsState;

@@ -14,9 +14,13 @@ import {
   KODO_PLAN_CODE_PATTERN,
   accountPlanOf,
   assertAccounts,
+  isWalletAccount,
   isKodoPlan,
   isKodoPlanCode,
+  kodoPlanOfferLabel,
+  kodoPlanOffers,
   parseAccountCommand,
+  parseKodoAllowances,
 } from '../src/contracts.ts'
 
 describe('published tier table', () => {
@@ -98,5 +102,51 @@ describe('accounts carrying an unknown tier', () => {
     const setPlan = parseAccountCommand({ kind: 'set-plan', ref: 'OPENKODO_API_KEY', plan: 'enterprise' })
     expect(setPlan).toMatchObject({ kind: 'set-plan', plan: 'enterprise' })
     expect(() => parseAccountCommand({ kind: 'set-plan', ref: 'OPENKODO_API_KEY', plan: 'Bad Plan' })).toThrow()
+  })
+})
+
+describe('live plan offers', () => {
+  const plans = [
+    { code: 'pro', name: { en: 'Pro', vi: 'Pro' }, price_cents: 1990, is_active: true, coming_soon: false, sort_order: 30 },
+    { code: 'retired', name: 'Retired', price_cents: 100, is_active: false, sort_order: 1 },
+    { code: 'team', name: 'Team', price_cents: 4990, sort_order: 10 },
+    { code: 'soon', name: 'Soon', price_cents: 0, coming_soon: true, sort_order: 5 },
+    { code: 'lite', name: 'Lite', price_cents: 499, is_active: true, coming_soon: false, sort_order: 15 },
+    { code: 'Bad Code', name: 'Bad', price_cents: 100, sort_order: 2 },
+    { code: 'pro', name: 'Duplicate', price_cents: 1, sort_order: 0 },
+  ]
+
+  it('reads active tiers with their names and prices, in published order', () => {
+    const parsed = parseKodoAllowances({ plans })
+    expect(parsed.plans).toEqual([
+      { code: 'team', name: 'Team', priceUsd: 49.9 },
+      { code: 'lite', name: 'Lite', priceUsd: 4.99 },
+      { code: 'pro', name: 'Pro', priceUsd: 19.9 },
+    ])
+    expect(kodoPlanOffers(parsed).map(kodoPlanOfferLabel)).toEqual(['Team ($49.9)', 'Lite ($4.99)', 'Pro ($19.9)'])
+  })
+
+  it('falls back to the public tiers without the retired Max when no live list exists', () => {
+    expect(kodoPlanOffers(undefined).map(offer => offer.code)).toEqual(['lite', 'go', 'pro'])
+    expect(kodoPlanOffers(parseKodoAllowances({ plans: [{ code: 'Bad Code' }] })).map(offer => offer.code))
+      .toEqual(['lite', 'go', 'pro'])
+  })
+})
+
+describe('wallet accounts', () => {
+  const window = { status: 'ok' as const, percent: 0 }
+
+  it('treats a positive balance without a plan pool as a wallet', () => {
+    expect(isWalletAccount({ monthly: window, balance: 12.5 })).toBe(true)
+  })
+
+  it('keeps plan accounts, including one with extra wallet balance, in plan mode', () => {
+    expect(isWalletAccount({ monthly: { ...window, limit: 120 }, balance: 12.5 })).toBe(false)
+  })
+
+  it('does not treat an empty or unknown balance as a funded wallet', () => {
+    expect(isWalletAccount({ monthly: window })).toBe(false)
+    expect(isWalletAccount({ monthly: window, balance: 0 })).toBe(false)
+    expect(isWalletAccount(undefined)).toBe(false)
   })
 })

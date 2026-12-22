@@ -718,11 +718,12 @@ describe('session usage block', () => {
     ],
   }
 
-  it('shows requests, tokens, cache hit and per-request cost for the current session', async () => {
+  it('shows requests, tokens and cache hit for the current session', async () => {
     const { props, readSessionUsage } = harness({ sessionId: 'session-demo', sessionUsage })
     const { view } = await openPanel(props)
     const block = await screen.findByRole('region', { name: 'This session' })
-    await waitFor(() => { expect(block.textContent).toContain('$0.0005') })
+    await waitFor(() => { expect(block.textContent).toContain('Cache hit') })
+    expect(block.textContent).not.toContain('$')
     expect(readSessionUsage).toHaveBeenCalledTimes(1)
     expect(block.textContent).toContain('1.5K')
     expect(block.textContent).toContain('750')

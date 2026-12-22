@@ -12,7 +12,6 @@ import {
   DEFAULT_USAGE_PILL_BORDER,
   DEFAULT_USAGE_PILL_STYLE,
   USAGE_PILL_STYLES,
-  type KodoModel,
   type KodoModelCatalog,
   type KodoPlan,
   type KodoSessionUsage,
@@ -39,7 +38,6 @@ import {
   formatDateTime,
   formatCredits,
   formatTokenCount,
-  formatTokenPrice,
   isWindowLimited,
   lastRequestText,
   monthlyLines,
@@ -49,7 +47,6 @@ import {
   usageFailureCopy,
   useKodoThemeTokens,
 } from './presentation.ts'
-import { estimateSessionCostUsd } from '../quota-estimate.ts'
 import { KODO_ROW_GEOMETRY, KodoMark } from './KodoMark.tsx'
 import { sidebarCardBox, type CardBox } from './sidebar-card-box.ts'
 
@@ -86,7 +83,6 @@ type UsageVariant = 'pill' | 'sidebar' | 'sidebar-icon'
 
 const unchanged = () => 0
 const noConversation = () => undefined
-const noModels = (): readonly KodoModel[] | null => null
 
 const noSubscription = () => () => {}
 
@@ -619,8 +615,6 @@ function SessionUsageBlock({ sessionId, readSessionUsage, catalog, endpointKey, 
   t: UsagePillProps['t']
   getLocale?: () => string
 }) {
-  const models = useSyncExternalStore(catalog?.store.subscribe ?? noSubscription,
-    catalog?.store.getSnapshot ?? noModels, catalog?.store.getSnapshot ?? noModels)
   const [state, setState] = useState<{ sessionId: string; usage?: KodoSessionUsage }>()
   const reader = useRef(readSessionUsage)
   reader.current = readSessionUsage
@@ -653,7 +647,6 @@ function SessionUsageBlock({ sessionId, readSessionUsage, catalog, endpointKey, 
   const usage = state?.sessionId === sessionId ? state.usage : undefined
   if (!usage || usage.requests === 0) return null
   const locale = getLocale?.()
-  const cost = estimateSessionCostUsd(usage.turns, models ?? [])
   const inputTotal = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
   const cacheHit = inputTotal > 0 ? usage.cacheReadTokens / inputTotal : 0
   const hitText = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(cacheHit)
@@ -665,10 +658,6 @@ function SessionUsageBlock({ sessionId, readSessionUsage, catalog, endpointKey, 
       <div><dt>{t('sessionUsageOutput')}</dt><dd title={formatTokenCount(usage.outputTokens, locale)}>{formatCompactTokens(usage.outputTokens, locale)}</dd></div>
       <div><dt>{t('sessionUsageCacheHit')}</dt><dd>{hitText}</dd></div>
     </dl>
-    <div className={css.sessionCost} title={t('sessionUsageHint')}>
-      <span>{t('sessionUsageCost')}</span>
-      <strong>{cost === undefined ? '—' : formatTokenPrice(cost, locale)}</strong>
-    </div>
   </section>
 }
 

@@ -664,6 +664,7 @@ export class OpenKodoAdapter extends LlmAdapter {
     // ids belong in settings discovery diagnostics, not this selectable list.
     const listed = [...snapshot.models.values()]
       .filter(model => isModelEnabled({ id: model.id, ...snapshot.details.get(model.id) }, config.modelVisibility)
+        && snapshot.details.get(model.id)?.walletOnly !== true
         && isModelInPlan(model.id, plan, allowances))
     const badgeOf = this.badgePublisherOf(config, snapshot)
     return listed.map(model => ({

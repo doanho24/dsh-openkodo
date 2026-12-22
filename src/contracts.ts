@@ -454,6 +454,8 @@ export interface KodoModel {
   price?: KodoModelPrice
   /** Vendor family as published by the public catalog, e.g. `DeepSeek`. */
   family?: string
+  /** The public catalog bills this model only from the credit wallet, never from a plan. */
+  walletOnly?: boolean
   /**
    * Subscription tiers the public catalog says include this model, e.g.
    * `['lite', 'go', 'pro', 'max']`. Empty or absent means the catalog named none:
@@ -628,8 +630,9 @@ export function isModelEnabled(
  * Whether the account's plan may call a model.
  *
  * A model listed in any tier's allowance map is plan-gated: only the tiers
- * naming it include it. Models in no tier (free, promo, wallet-billed) are not
- * gated. Unknown plans or unavailable allowance data leave the list untouched.
+ * naming it include it. Models in no tier (free or promo) are not gated here;
+ * wallet-only models are excluded by the caller. Unknown plans or unavailable
+ * allowance data leave the list untouched.
  */
 export function isModelInPlan(
   modelId: string,

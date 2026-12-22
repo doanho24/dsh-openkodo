@@ -249,7 +249,7 @@ export function reasoningRequest(intent: ReasoningIntent): {
 }
 
 /** Non-capacity metadata one directory entry publishes to the settings listing. */
-export type ModelDetails = Pick<KodoModel, 'releaseDate' | 'inputModalities' | 'reasoningEfforts' | 'family' | 'capabilities' | 'price' | 'protocol' | 'planCodes'>
+export type ModelDetails = Pick<KodoModel, 'releaseDate' | 'inputModalities' | 'reasoningEfforts' | 'family' | 'walletOnly' | 'capabilities' | 'price' | 'protocol' | 'planCodes'>
 
 export interface ModelDirectory {
   readonly models: ReadonlyMap<string, Model<Api>>
@@ -492,6 +492,7 @@ export function readKodoDirectory(
         ...efforts.length > 0 ? { reasoningEfforts: efforts } : {},
         ...price === undefined ? {} : { price },
         ...typeof publicRow?.family === 'string' && publicRow.family.length > 0 && publicRow.family.length <= 64 ? { family: publicRow.family } : {},
+        ...publicRow?.wallet_only === true ? { walletOnly: true } : {},
         ...planCodes.length > 0 ? { planCodes } : {},
         ...capabilities.length > 0 ? { capabilities } : {},
         protocol,

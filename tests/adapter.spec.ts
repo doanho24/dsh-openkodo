@@ -15,7 +15,7 @@ import { discoverCatalogModels, discoverSettingsModels, PROVIDER_ID } from '../s
 import { PlainConfig } from '../src/config.ts'
 import { configOf } from './support/host.ts'
 import { mockGateway, textEvents, messagesEvents, responsesEvents, fullLiveListing } from './support/gateway.ts'
-import { descriptorDocument, descriptorListing, descriptorRow, publicDocument, publicRow } from './support/data.ts'
+import { descriptorDocument, descriptorListing, descriptorRow, fixturePublicRows, publicDocument, publicRow } from './support/data.ts'
 import { Session } from '@deepseek-ai/dsh-session-store'
 import { SessionId, SessionLogOffset, SessionSeq, buildSessionHeader, checkSessionLog, type SessionEvent, type SessionHeader, type SessionHeaderMeta } from '@deepseek-ai/dsh-session'
 import { ArraySessionData, buildForkCreation } from '@deepseek-ai/dsh-session-data'
@@ -784,6 +784,8 @@ describe('requests and deadlines', () => {
     it('lists only the models the active plan includes', async () => {
       const gateway = await mockGateway()
       gateway.setListings(fullLiveListing())
+      const publicRows = fixturePublicRows()
+      gateway.setPublicListing(200, publicDocument({ ...publicRows, 'kimi-k3': { ...publicRows['kimi-k3'], wallet_only: true } }))
       let plan = 'go'
       const adapter = new OpenKodoAdapter({
         config: () => configOf(gateway.baseURL, { kodoPlan: plan }),
@@ -801,7 +803,8 @@ describe('requests and deadlines', () => {
 
       const go = await listed()
       expect(go).toContain('deepseek-v4.1-flash')
-      expect(go).toContain('kimi-k3') // in no tier's allowances: not plan-gated
+      expect(go).toContain('glm-4.6') // in no tier's allowances: not plan-gated
+      expect(go).not.toContain('kimi-k3') // wallet-only: not part of any plan
       expect(go).not.toContain('claude-opus-5-5')
 
       plan = 'pro'

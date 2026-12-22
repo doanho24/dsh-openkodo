@@ -624,6 +624,25 @@ export function isModelEnabled(
   return typeof enabled === 'boolean' ? enabled : !model.deprecated
 }
 
+/**
+ * Whether the account's plan may call a model.
+ *
+ * A model listed in any tier's allowance map is plan-gated: only the tiers
+ * naming it include it. Models in no tier (free, promo, wallet-billed) are not
+ * gated. Unknown plans or unavailable allowance data leave the list untouched.
+ */
+export function isModelInPlan(
+  modelId: string,
+  plan: string | undefined,
+  allowances: KodoAllowances | undefined,
+): boolean {
+  if (!allowances?.enforced || plan === undefined) return true
+  const included = allowances.caps[plan.toLowerCase()]
+  if (included === undefined) return true
+  const gated = Object.values(allowances.caps).some(row => Object.hasOwn(row, modelId))
+  return !gated || Object.hasOwn(included, modelId)
+}
+
 export function isNewModel(model: KodoModel, now = Date.now()): boolean {
   if (model.deprecated || !validReleaseDate(model.releaseDate)) return false
   const days = Math.floor(now / 86_400_000) - Date.parse(model.releaseDate) / 86_400_000

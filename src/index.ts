@@ -171,6 +171,10 @@ export function apply(ctx: Context, raw?: OpenKodoConfig | LiveConfig): void {
   let lastFailure: KodoLastFailure | undefined
   const adapterOptions = {
     transport,
+    allowances: async () => {
+      const usage = ctx.get('openkodoUsage') as { readAllowances?: () => Promise<import('./contracts.ts').KodoAllowances> } | undefined
+      return usage?.readAllowances?.()
+    },
     // Cost a stream the gateway did not price: the catalog is the only source of
     // tariffs, and a request must never trigger a refresh to read one.
     priceOf: (modelId: string) => catalogs.forConfig(current()).current()?.details.get(modelId)?.price,

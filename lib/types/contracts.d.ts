@@ -382,6 +382,14 @@ export interface KodoModelCatalog {
 }
 /** Missing configuration cannot be enabled; configured models follow explicit switches or lifecycle defaults. */
 export declare function isModelEnabled(model: Pick<KodoModel, 'id' | 'deprecated' | 'configurationMissing'>, modelVisibility?: Readonly<Record<string, boolean>>): boolean;
+/**
+ * Whether the account's plan may call a model.
+ *
+ * A model listed in any tier's allowance map is plan-gated: only the tiers
+ * naming it include it. Models in no tier (free, promo, wallet-billed) are not
+ * gated. Unknown plans or unavailable allowance data leave the list untouched.
+ */
+export declare function isModelInPlan(modelId: string, plan: string | undefined, allowances: KodoAllowances | undefined): boolean;
 export declare function isNewModel(model: KodoModel, now?: number): boolean;
 export declare function sortModels(models: readonly KodoModel[], now?: number): KodoModel[];
 export declare function parseKodoModels(value: unknown): KodoModel[];

@@ -192,6 +192,15 @@ export async function mockGateway(options: {
         answerListing(response, publicFixture, request)
         return
       }
+      if (request.method === 'GET' && path === '/api/public/plans') {
+        const payload = JSON.stringify({
+          allowances_enforced: true,
+          model_allowances: { go: { 'deepseek-v4.1-flash': 18_000_000 } },
+        })
+        response.writeHead(200, { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(payload)) })
+        response.end(payload)
+        return
+      }
       if (request.method === 'GET' && path === '/api/plugin/usage') {
         usageReads += 1
         const key = bearer(request)

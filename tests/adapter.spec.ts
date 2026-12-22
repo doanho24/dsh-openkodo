@@ -781,6 +781,34 @@ describe('requests and deadlines', () => {
       await adapter.dispose()
     })
 
+    it('lists only the models the active plan includes', async () => {
+      const gateway = await mockGateway()
+      gateway.setListings(fullLiveListing())
+      let plan = 'go'
+      const adapter = new OpenKodoAdapter({
+        config: () => configOf(gateway.baseURL, { kodoPlan: plan }),
+        resolveApiKey: () => Promise.resolve('test-key'),
+        allowances: () => Promise.resolve({
+          enforced: true,
+          caps: {
+            go: { 'deepseek-v4.1-flash': 18 },
+            pro: { 'deepseek-v4.1-flash': 18, 'claude-opus-5-5': 36 },
+          },
+          requests: {},
+        }),
+      })
+      const listed = async (): Promise<string[]> => (await adapter.listModels(PROVIDER_ID)).map(model => model.id)
+
+      const go = await listed()
+      expect(go).toContain('deepseek-v4.1-flash')
+      expect(go).toContain('kimi-k3') // in no tier's allowances: not plan-gated
+      expect(go).not.toContain('claude-opus-5-5')
+
+      plan = 'pro'
+      expect(await listed()).toContain('claude-opus-5-5')
+      await adapter.dispose()
+    })
+
     it('describes models with capacities and selectable reasoning levels', async () => {
       const gateway = await mockGateway()
       gateway.setListings(fullLiveListing())

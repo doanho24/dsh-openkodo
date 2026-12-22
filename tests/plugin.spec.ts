@@ -806,7 +806,7 @@ loaderSuites('Loader composition', () => {
       })) chunks.push(chunk)
 
       expect(chunks.some(chunk => chunk.type === 'text-delta')).toBe(true)
-      expect(gateway.paths).toEqual(['/v1/models', '/api/public/models', '/v1/chat/completions'])
+      expect(gateway.paths).toEqual(['/v1/models', '/api/public/models', '/api/public/plans', '/v1/chat/completions'])
       const request = gateway.headers.at(-1)
       expect(request?.['x-opencode-session']).toBeUndefined()
       expect(request?.['user-agent']).toBe(userAgent())

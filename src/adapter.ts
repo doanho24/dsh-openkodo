@@ -1,7 +1,9 @@
 /** Request snapshots, SDK dispatch, deadlines and seamless account fallback. */
 import {
   type OpenKodoModelLimits,
+  type KodoAllowances,
   isModelEnabled,
+  isModelInPlan,
   accountsOf,
   accountRefOf,
   type KodoAccountSwitch,
@@ -458,6 +460,8 @@ export interface OpenKodoAdapterOptions extends OpenKodoRequestExecutorOptions {
   onCatalogWarning?: (warning: string) => void
   /** Re-read picker models after a background catalog refresh commits. */
   onCatalogRefresh?: () => void
+  /** Published plan allowances; undefined keeps every catalog model selectable. */
+  allowances?: () => Promise<KodoAllowances | undefined>
   /** Host account-state version for actual requests, captured before asynchronous model discovery. */
   accountGeneration?: () => number
   sessionAccount?: (sessionId: string, config: OpenKodoConfig) => { ref: string; revision: number }
@@ -654,10 +658,13 @@ export class OpenKodoAdapter extends LlmAdapter {
     // Picker notifications only change local visibility. Settings discovery
     // explicitly refreshes this same catalog before notifying open pickers.
     const snapshot = await this.catalogOf(config).snapshot()
+    const plan = resolveActiveKodoPlan(config)
+    const allowances = await this.options.allowances?.().catch(() => undefined)
     // DSH resolves every listed model before showing the provider. Unconfigured
     // ids belong in settings discovery diagnostics, not this selectable list.
     const listed = [...snapshot.models.values()]
-      .filter(model => isModelEnabled({ id: model.id, ...snapshot.details.get(model.id) }, config.modelVisibility))
+      .filter(model => isModelEnabled({ id: model.id, ...snapshot.details.get(model.id) }, config.modelVisibility)
+        && isModelInPlan(model.id, plan, allowances))
     const badgeOf = this.badgePublisherOf(config, snapshot)
     return listed.map(model => ({
       provider: PROVIDER_ID,

@@ -92,7 +92,7 @@ const fields = {
   })])).default({}),
   modelProtocols: z.dict(z.union(KODO_PROTOCOLS.map(protocol => z.const(protocol))).required()).default({}),
   // Trailers need undici's dispatcher API, so this switch also selects the transport.
-  requestCredits: z.boolean().default(true),
+  requestCredits: z.boolean().default(false),
 
 }
 

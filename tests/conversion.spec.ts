@@ -113,6 +113,15 @@ describe("stream outcomes", () => {
     } })
   })
 
+  it('classifies OpenKodo in-band SSE input-length rejection as context overflow', async () => {
+    const chunks = await collect({ type: 'done', reason: 'stop', message: message({
+      errorMessage: 'The model could not process this request. Check the input length and parameters, then retry.',
+    }) })
+    expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: {
+      kind: 'error', failure: { code: 'CONTEXT_WINDOW_EXCEEDED' },
+    } })
+  })
+
   it.each([
     { content: [{ type: 'text', text: 'partial answer' }] },
     { content: [{ type: 'thinking', thinking: 'partial reasoning' }] },

@@ -563,6 +563,17 @@ describe('OpenKodo HTTP classification', () => {
     expect(await diagnostics.failureCode('TRANSPORT')).toBe('TRANSPORT')
     expect(await diagnostics.failureMessage('fetch failed')).toBe('dsh-openkodo/deepseek-v4.1-flash: fetch failed')
   })
+
+  it('classifies an in-band SSE input-length rejection as context overflow with recovery advice', async () => {
+    const diagnostics = new GatewayDiagnostics({ provider: 'dsh-openkodo', model: 'deepseek-v4.1-flash-1214', apiKey: 'ok_live_secret',
+      fetch: async () => new Response('', { status: 200 }) })
+    const original = 'The model could not process this request. Check the input length and parameters, then retry.'
+    expect(await diagnostics.failureCode('PI_AI_ERROR')).toBe('PI_AI_ERROR')
+    const message = await diagnostics.failureMessage(original)
+    expect(message).toContain(original)
+    expect(message).toContain('compact the conversation (/compact)')
+    expect(message).not.toContain('[HTTP')
+  })
 })
 
 describe('proxy dispatch', () => {

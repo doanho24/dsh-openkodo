@@ -17,7 +17,6 @@ import {
   type ToolCallId,
   CONTEXT_WINDOW_EXCEEDED_CODE,
   EMPTY_RESPONSE_CODE,
-  isContextWindowExceededError,
   isQuotaExceededError,
   QUOTA_EXCEEDED_CODE,
   type FinishReason,
@@ -46,7 +45,7 @@ import {
 } from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { DEFAULT_REQUEST_IMAGE_MAX_BYTES, DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET } from './contracts.ts'
-import { waitWithSignal } from './transport.ts'
+import { isKodoContextCapacityError, waitWithSignal } from './transport.ts'
 import { isContextOverflow } from 'openkodo-pi-ai'
 import { createHash } from 'node:crypto'
 
@@ -865,7 +864,7 @@ export function mapStopReason(message: AssistantMessage, contextWindow?: number,
   const piAiOverflow = isContextOverflow(message, contextWindow)
   const harnessOverflow = message.stopReason === 'error'
     && message.errorMessage !== undefined
-    && isContextWindowExceededError(message.errorMessage)
+    && isKodoContextCapacityError(message.errorMessage)
   if (piAiOverflow || harnessOverflow) {
     return {
       kind: 'error',

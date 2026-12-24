@@ -7,6 +7,19 @@ import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
 import { isContextWindowExceededError } from '@deepseek-ai/dsh-llm'
 
+/**
+ * OpenKodo rejects an over-long prompt inside an HTTP 200 SSE `invalid_request`
+ * event, so no HTTP status reaches the transport diagnostics. The host
+ * classifier does not recognize this wording yet.
+ */
+const OPENKODO_INPUT_LENGTH_ERROR = /The model could not process this request\. Check the input length and parameters, then retry\./i
+
+export function isKodoContextCapacityError(detail: string): boolean {
+  return isContextWindowExceededError(detail) || OPENKODO_INPUT_LENGTH_ERROR.test(detail)
+}
+
+const CONTEXT_CAPACITY_HINT = 'For context capacity failures, compact the conversation (/compact) or lower this model\'s Max output in OpenKodo settings, then retry.'
+
 /** Cancel a wait even when an external service does not observe its signal. */
 export function waitWithSignal<T>(work: () => PromiseLike<T>, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return Promise.reject(signal.reason)
@@ -421,7 +434,7 @@ export function classifyKodoError(status: number, body: string, fallback: string
     const message = typeof error?.message === 'string' ? error.message : body
     // Read explicit codes too: the SDK can discard an error envelope's code
     // while flattening it into a message.
-    if (isContextWindowExceededError([error?.type, error?.code, message].join(' '))) return 'CONTEXT_WINDOW_EXCEEDED'
+    if (isKodoContextCapacityError([error?.type, error?.code, message].join(' '))) return 'CONTEXT_WINDOW_EXCEEDED'
     // Some gateways return only the model on overflow. Require request-budget
     // evidence before treating this otherwise opaque rejection as capacity.
     const { contextWindow, estimatedContextTokens, maxTokens = 0 } = budget
@@ -652,7 +665,10 @@ export class GatewayDiagnostics {
   async failureMessage(original: string): Promise<string> {
     let message = this.redact(original)
     const evidence = await this.evidence
-    if (!evidence) return `${this.options.provider}/${this.options.model}: ${message}`
+    if (!evidence) {
+      if (isKodoContextCapacityError(message)) message += ` [${CONTEXT_CAPACITY_HINT}]`
+      return `${this.options.provider}/${this.options.model}: ${message}`
+    }
     const { status, body } = evidence
     if (body.bytes > 0 && message.includes('status code (no body)')) message = `${status} ${body.text.slice(0, 1024)}`
     const presence = body.bytes > 0 ? 'nonempty' : body.readFailed ? 'unavailable' : 'empty'
@@ -669,7 +685,7 @@ export class GatewayDiagnostics {
       const { maxTokens, contextWindow } = this.options
       const allowance = typeof maxTokens === 'number' ? `max_tokens=${maxTokens}` : 'output allowance unavailable'
       const window = typeof contextWindow === 'number' ? `; context window=${contextWindow}` : ''
-      message += ` [${allowance}${window}. For context capacity failures, compact the conversation (/compact) or lower this model's Max output in OpenKodo settings, then retry.]`
+      message += ` [${allowance}${window}. ${CONTEXT_CAPACITY_HINT}]`
     }
     return `${this.options.provider}/${this.options.model}: ${message}`
   }

@@ -148,7 +148,7 @@ describe('adapter credit reporting', () => {
       credits: { usedMicros: 1840, remainingMicros: 998160 } })
     const observed: Array<{ ref: string; credits: RequestCreditMicros }> = []
     const adapter = new OpenKodoAdapter({
-      config: () => configOf(gateway.baseURL, { accounts: [{ id: 'a', name: 'A', apiKeyEnv: 'ACCOUNT_A' }], apiKeyEnv: 'ACCOUNT_A' }),
+      config: () => configOf(gateway.baseURL, { accounts: [{ id: 'a', name: 'A', apiKeyEnv: 'ACCOUNT_A' }], apiKeyEnv: 'ACCOUNT_A', requestCredits: true }),
       resolveApiKey: async () => 'fixture-key',
       onRequestCredits: detail => observed.push(detail),
     })
@@ -167,7 +167,7 @@ describe('adapter credit reporting', () => {
     const adapter = new OpenKodoAdapter({
       config: () => configOf(gateway.baseURL, {
         accounts: [{ id: 'a', name: 'A', apiKeyEnv: 'ACCOUNT_A' }, { id: 'b', name: 'B', apiKeyEnv: 'ACCOUNT_B' }],
-        apiKeyEnv: 'ACCOUNT_A', autoSwitch: true,
+        apiKeyEnv: 'ACCOUNT_A', autoSwitch: true, requestCredits: true,
       }),
       resolveApiKey: async config => config.apiKeyEnv === 'ACCOUNT_A' ? 'old-key' : 'backup-key',
       onRequestCredits: detail => observed.push(detail),

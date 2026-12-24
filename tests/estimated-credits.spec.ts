@@ -26,7 +26,7 @@ describe('estimated credits for a stream', () => {
     gateway.pushCompletions({ events: textEvents })
     const observed: RequestCreditMicros[] = []
     const adapter = new OpenKodoAdapter({
-      config: () => configOf(gateway.baseURL),
+      config: () => configOf(gateway.baseURL, { requestCredits: true }),
       resolveApiKey: async () => 'test-key',
       priceOf: () => price,
       onRequestCredits: detail => observed.push(detail.credits),
@@ -52,7 +52,7 @@ describe('estimated credits for a stream', () => {
     })
     const observed: RequestCreditMicros[] = []
     const adapter = new OpenKodoAdapter({
-      config: () => configOf(gateway.baseURL),
+      config: () => configOf(gateway.baseURL, { requestCredits: true }),
       resolveApiKey: async () => 'test-key',
       priceOf: () => price,
       onRequestCredits: detail => observed.push(detail.credits),

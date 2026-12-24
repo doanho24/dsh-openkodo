@@ -1,6 +1,7 @@
 /** Proxy and HTTP transport, cancellation, bounded reads and redacted errors. */
 import { buildConnector, type Dispatcher } from 'undici';
 import { type KodoFailureFacts, type KodoUnavailableModel } from './contracts.ts';
+export declare function isKodoContextCapacityError(detail: string): boolean;
 /** Cancel a wait even when an external service does not observe its signal. */
 export declare function waitWithSignal<T>(work: () => PromiseLike<T>, signal?: AbortSignal): Promise<T>;
 /**
